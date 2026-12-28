@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estudio PS2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0A0D1F;--side:#0D1128;--card:#121733;--line:#232A52;--line2:#343C6E;--ink:#E8EAF6;--mut:#AEB5D6;--mut2:#8C95BD;--cy:#5CE1E6;--vi:#8B7CFF;--vi2:#B3A8FF;--am:#FFC46B;--ok:#4ADE80;--bad:#FF8A8F}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:'Space Grotesk',sans-serif;margin:0}
+h1{font-size:32px}h2{font-size:19px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border-radius:11px;border:1px solid var(--line2);background:transparent;padding:0 16px;height:44px;font-weight:600}
+button.pri{background:var(--cy);color:#06202A;border:0;font-weight:700}
+button.sec{background:var(--vi);color:#0B0820;border:0;font-weight:700}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,select,textarea{background:var(--side);border:1px solid #2C3466;border-radius:10px;padding:10px 12px;width:100%;font-size:15px}
+textarea{resize:vertical}
+label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mut)}
+a{color:var(--cy)}
+.app{display:flex;min-height:100vh;flex-wrap:wrap}
+nav{flex:1 1 240px;max-width:270px;background:var(--side);border-right:1px solid #1F2547;padding:22px 14px;display:flex;flex-direction:column;gap:4px}
+nav .logo{display:flex;align-items:center;gap:10px;font-family:'Space Grotesk';font-weight:700;font-size:19px;padding:0 8px 16px}
+nav .step{display:flex;gap:12px;align-items:center;padding:10px;border-radius:10px;color:var(--mut);background:none;border:0;height:auto;text-align:left;font-weight:500}
+nav .step.on{background:#161C3D;color:#fff;font-weight:600}
+nav .n{width:24px;height:24px;border-radius:7px;border:1px solid var(--line2);display:grid;place-items:center;font-size:12px;flex:none}
+nav .step.on .n{background:var(--cy);color:#06202A;border-color:var(--cy)}
+nav .step.done .n{background:#12352F;color:var(--ok);border-color:#1F5C50}
+nav .proj{padding:0 10px 12px;font-size:12.5px;color:var(--mut)}
+nav .proj b{display:block;color:var(--ink);font-size:14px}
+nav .foot{margin-top:auto;font-size:12.5px;color:var(--mut);padding:12px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+main{flex:999 1 560px;padding:30px 36px;display:flex;flex-direction:column;gap:20px}
+.top{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between}
+.eyebrow{font-family:'JetBrains Mono';font-size:12px;color:var(--cy);margin-bottom:6px}
+.sub{color:var(--mut);margin:6px 0 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.cols{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}.cols>*{flex:1 1 340px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:5px 10px;border-radius:8px;background:#241E10;color:var(--am);border:1px solid #4A3A16}
+.tag{font-size:11.5px;font-weight:600;padding:3px 8px;border-radius:6px;background:#12352F;color:#6EE7A8}
+.pcard{padding:0;overflow:hidden;text-align:left;height:auto;border:2px solid var(--line);background:var(--card);display:flex;flex-direction:column}
+.pcard.on{border-color:var(--cy)}
+.pcard .img{height:200px;background:#000 center/cover no-repeat;position:relative}
+.pcard .body{padding:12px;display:flex;flex-direction:column;gap:8px}
+.media{width:100%;border-radius:12px;display:block;background:#000}
+.pick{padding:0;height:auto;border:3px solid var(--line);overflow:hidden;background:#000}
+.pick.on{border-color:var(--cy)}
+.line{display:grid;grid-template-columns:130px 140px minmax(0,1fr) 40px;gap:8px;align-items:center;padding:6px;border-radius:10px;background:var(--side)}
+.note{font-size:13px;color:var(--mut2)}
+.warn{background:#2E1416;border:1px solid #6B2A2E;color:#FFD0D2;border-radius:12px;padding:12px 14px}
+.okbox{background:#10291F;border:1px solid #1F5C42;color:#B7E8CB;border-radius:12px;padding:12px 14px}
+.lock{display:inline-flex;gap:6px;align-items:center;color:var(--am);font-size:13px}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line2);border-top-color:var(--cy);border-radius:50%;animation:s 0.8s linear infinite;vertical-align:-2px}
+@keyframes s{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+.login{max-width:420px;margin:12vh auto;padding:28px}
+.toast{position:fixed;right:18px;bottom:18px;max-width:420px;z-index:9;padding:12px 16px;border-radius:12px;background:#1A2148;border:1px solid var(--line2)}
+@media(max-width:700px){main{padding:20px 16px}.line{grid-template-columns:1fr 1fr}.line .t{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="toast" class="toast" hidden></div>
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm";
+
+const SB_URL = "https://cgtnvgcbppfzdgehckqa.supabase.co";
+const SB_KEY = "sb_publishable_gH6LOaRPOSHLVXvzDeRkmQ_VfGXLNRD";
+const sb = createClient(SB_URL, SB_KEY);
+
+const VOCES = ["Aria","Roger","Sarah","Laura","Charlie","George","Callum","River","Liam","Charlotte","Alice","Matilda","Will","Jessica","Eric","Chris","Brian","Daniel","Lily","Rachel","Bill","Adam"];
+const EMOS = ["thoughtful","annoyed","hesitant","bored","surprised","sighs","hopeful","angry","excited","whispering","laughing","sad","sarcastic"];
+const LUCES = ["Fluorescente de techo","Atardecer cálido","Noche con luz azul","Neón","Luz de día"];
+const PASOS = [["personajes","Personajes"],["guion","Guion"],["escenario","Escenario"],["maestra","Imagen maestra"],["voces","Voces"],["video","Video final"]];
+
+const S = { user:null, vista:"inicio", proyectos:[], personajes:[], p:null, reparto:[], lineas:[], urls:{}, busy:{}, ideas:[], versiones:[], gasto:0 };
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const lock = '<svg width="11" height="12" viewBox="0 0 11 12" aria-hidden="true"><rect x="1" y="5" width="9" height="6.5" rx="1.5" fill="currentColor"/><path d="M3 5V3.5a2.5 2.5 0 0 1 5 0V5" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>';
+
+function toast(msg, ms = 5000) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), ms); }
+
+async function api(accion, body = {}) {
+  const { data: { session } } = await sb.auth.getSession();
+  const r = await fetch(`${SB_URL}/functions/v1/estudio`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token}`, apikey: SB_KEY },
+    body: JSON.stringify({ accion, ...body }),
+  });
+  const j = await r.json().catch(() => ({ error: `Error ${r.status}` }));
+  if (!r.ok || j.error) throw new Error(j.error || `Error ${r.status}`);
+  return j;
+}
+async function ocupado(clave, fn) {
+  if (S.busy[clave]) return;
+  S.busy[clave] = true; render();
+  try { await fn(); } catch (e) { toast(e.message, 9000); }
+  finally { S.busy[clave] = false; render(); }
+}
+async function urls(paths) {
+  const faltan = paths.filter((x) => x && !S.urls[x]);
+  if (!faltan.length) return;
+  const { urls } = await api("firmar", { paths: faltan });
+  Object.assign(S.urls, urls);
+}
+async function subir(file, carpeta) {
+  const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
+  const path = `${S.user.id}/${carpeta}/${crypto.randomUUID()}.${ext}`;
+  const { error } = await sb.storage.from("medios").upload(path, file, { contentType: file.type });
+  if (error) throw new Error(error.message);
+  return path;
+}
+
+// ---------- datos ----------
+async function cargarTodo() {
+  const [{ data: pr }, { data: pe }, { data: g }] = await Promise.all([
+    sb.from("proyectos").select("*").order("updated_at", { ascending: false }),
+    sb.from("personajes").select("*").order("created_at"),
+    sb.from("generaciones").select("costo_estimado_usd"),
+  ]);
+  S.proyectos = pr ?? []; S.personajes = pe ?? [];
+  S.gasto = (g ?? []).reduce((n, x) => n + Number(x.costo_estimado_usd || 0), 0);
+  await urls([...S.personajes.flatMap((x) => [x.foto_path, x.hoja_path]), ...S.proyectos.map((x) => x.maestra_path || x.escenario_path)]);
+}
+async function cargarProyecto(id) {
+  const { data: p } = await sb.from("proyectos").select("*").eq("id", id).single();
+  const { data: rel } = await sb.from("proyecto_personajes").select("*").eq("proyecto_id", id).order("orden");
+  const { data: li } = await sb.from("lineas").select("*").eq("proyecto_id", id).order("orden");
+  S.p = p; S.reparto = rel ?? []; S.lineas = li ?? [];
+  await urls([p.escenario_path, p.maestra_path, p.audio_path, p.video_path, p.referencia_path]);
+}
+const per = (id) => S.personajes.find((x) => x.id === id);
+const enReparto = (id) => S.reparto.some((r) => r.personaje_id === id);
+const segs = () => Math.round(S.lineas.reduce((n, l) => n + String(l.texto || "").split(/\s+/).filter(Boolean).length, 0) / 2.5 + S.lineas.length * 0.35);
+
+// ---------- vistas ----------
+function nav() {
+  const idx = S.p ? PASOS.findIndex(([k]) => k === S.p.estado) : -1;
+  return `<nav aria-label="Pasos">
+    <button class="logo step" data-go="inicio" style="padding:0 8px 16px">
+      <svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><polygon points="15,2 27,9 27,21 15,28 3,21 3,9" fill="none" stroke="#5CE1E6" stroke-width="2"/><polygon points="15,2 27,9 15,16 3,9" fill="#5CE1E6" opacity=".25"/></svg>Estudio PS2</button>
+    ${S.p ? `<div class="proj">Proyecto<b>${esc(S.p.titulo)}</b></div>
+    ${PASOS.map(([k, n], i) => `<button class="step ${S.vista === k ? "on" : ""} ${S.p.estado === "listo" || i < idx ? "done" : ""}" data-go="${k}"><span class="n">${S.p.estado === "listo" || i < idx ? "✓" : i + 1}</span>${n}</button>`).join("")}` : ""}
+    <div class="foot">Gastado en fal.ai y Claude (estimado): <b style="color:var(--ink)">$${S.gasto.toFixed(2)} USD</b><br><button data-act="salir" style="height:32px;margin-top:8px;font-size:12.5px">Cerrar sesión</button></div>
+  </nav>`;
+}
+function vInicio() {
+  return `<div class="top"><div><h1>Tus cutscenes PS2</h1><p class="sub">Todo a 480p. Primero apruebas imágenes baratas y al final generas el video.</p></div>
+    <button class="pri" data-act="nuevo">+ Nuevo video</button></div>
+  <section class="card"><h2>Proyectos</h2>
+    ${S.proyectos.length ? `<div class="grid">${S.proyectos.map((p) => {
+      const img = S.urls[p.maestra_path || p.escenario_path];
+      return `<button class="pcard" data-abrir="${p.id}"><div class="img" style="${img ? `background-image:url('${img}')` : ""}"></div>
+      <div class="body"><b>${esc(p.titulo)}</b><span class="note">${p.estado === "listo" ? "Listo" : "En paso: " + esc((PASOS.find(([k]) => k === p.estado) || [, ""])[1])}</span></div></button>`; }).join("")}</div>`
+      : `<p class="note">Aún no tienes videos. Empieza con “Nuevo video”.</p>`}
+  </section>
+  <section class="card"><h2>Tu reparto</h2>
+    ${S.personajes.length ? `<div class="row">${S.personajes.map((x) => `<span class="chip">${esc(x.nombre)} · ${lock} ${esc(x.voz_nombre)}</span>`).join("")}</div>` : `<p class="note">Todavía no creas personajes.</p>`}
+  </section>`;
+}
+function encabezado(n, titulo, sub, siguiente, label, deshab = false) {
+  return `<div class="top"><div><div class="eyebrow">PASO ${n} DE 6</div><h1>${titulo}</h1><p class="sub">${sub}</p></div>
+  ${siguiente ? `<button class="pri" data-sig="${siguiente}" ${deshab ? "disabled" : ""}>${label} →</button>` : ""}</div>`;
+}
+function vPersonajes() {
+  const usados = new Set(S.personajes.map((x) => x.voz_id));
+  const libres = VOCES.filter((v) => !usados.has(v));
+  return `${encabezado(1, "¿Quién sale en este video?", "Elige de tu reparto, crea nuevos o combínalos.", "guion", "Siguiente: guion", !S.reparto.length || S.reparto.some((r) => !per(r.personaje_id)?.hoja_path))}
+  <div class="cols">
+  <section class="card" style="flex:2 1 460px"><div class="row" style="justify-content:space-between"><h2>Mi reparto</h2><span class="note">${S.reparto.length} en escena</span></div>
+    ${S.personajes.length ? `<div class="grid">${S.personajes.map((x) => {
+      const on = enReparto(x.id); const img = S.urls[x.hoja_path] || S.urls[x.foto_path];
+      const lado = S.reparto.find((r) => r.personaje_id === x.id)?.lado;
+      return `<div class="pcard ${on ? "on" : ""}"><div class="img" style="${img ? `background-image:url('${img}')` : ""}">${x.hoja_path ? '<span class="tag" style="position:absolute;top:8px;left:8px">Hoja PS2 lista</span>' : ""}</div>
+      <div class="body"><b>${esc(x.nombre)}</b><span class="lock">${lock} Voz fija: ${esc(x.voz_nombre)}</span>
+      <div class="row">
+        <button data-toggle="${x.id}" class="${on ? "" : "pri"}" style="height:36px;flex:1">${on ? "Quitar" : "Agregar"}</button>
+        ${!x.hoja_path ? `<button data-hoja="${x.id}" style="height:36px;flex:1" ${S.busy["hoja" + x.id] ? "disabled" : ""}>${S.busy["hoja" + x.id] ? '<span class="spin"></span>' : "Generar hoja"}</button>` : `<button data-hoja="${x.id}" style="height:36px" title="Rehacer hoja" aria-label="Rehacer hoja" ${S.busy["hoja" + x.id] ? "disabled" : ""}>${S.busy["hoja" + x.id] ? '<span class="spin"></span>' : "↻"}</button>`}
+      </div>
+      ${on ? `<label>Lado en cámara<select data-lado="${x.id}">${["izquierda","derecha","centro"].map((l) => `<option ${l === lado ? "selected" : ""}>${l}</option>`).join("")}</select></label>` : ""}
+      </div></div>`; }).join("")}</div>` : `<p class="note">Crea tu primer personaje a la derecha.</p>`}
+    <div class="note">${lock} Cada personaje tiene una sola voz para siempre; ninguna voz se repite entre personajes.</div>
+  </section>
+  <section class="card"><h2>Crear personaje nuevo</h2>
+    <label>Foto de referencia (cara visible y buena luz)<input type="file" id="nFoto" accept="image/*"></label>
+    <label>Nombre<input id="nNombre" placeholder="Ej. Alex"></label>
+    <label>Voz fija<select id="nVoz">${libres.map((v) => `<option>${v}</option>`).join("")}<option value="__id">Usar un ID de voz de ElevenLabs…</option></select></label>
+    <label id="nVozIdW" hidden>ID de voz de ElevenLabs<input id="nVozId" placeholder="Ej. 21m00Tcm4TlvDq8ikWAM"></label>
+    <label>Descripción breve (opcional)<input id="nDesc" placeholder="Ej. chico musculoso con camiseta negra"></label>
+    <button class="sec" data-act="crearPersonaje" ${S.busy.crear ? "disabled" : ""}>${S.busy.crear ? '<span class="spin"></span> Creando y generando hoja…' : "Crear y generar hoja PS2"}</button>
+    <p class="note">La hoja cuesta unos $0.08. Revisa que la cara sea igual en todos los paneles; si no, rehazla.</p>
+  </section></div>`;
+}
+function vGuion() {
+  const dur = segs();
+  return `${encabezado(2, "El guion", "Toma un tema sugerido o escribe tu idea. Máximo 30 segundos por video.", "escenario", "Siguiente: escenario", !S.lineas.length || dur > 30)}
+  <div class="cols">
+  <section class="card"><div class="row" style="justify-content:space-between"><h2>Ideas de temas</h2>
+    <button data-act="ideas" style="height:36px" ${S.busy.ideas ? "disabled" : ""}>${S.busy.ideas ? '<span class="spin"></span>' : S.ideas.length ? "↻ Más ideas" : "Dame ideas"}</button></div>
+    ${S.ideas.map((i, k) => `<button data-idea="${k}" style="height:auto;padding:10px 12px;text-align:left;font-weight:500;background:var(--side)"><b>${esc(i.tema)}</b> <span class="note">· ${esc(i.duracion_seg)} s</span><br><span class="note">${esc(i.sinopsis)}</span></button>`).join("") || '<p class="note">Pide ideas y elige una.</p>'}
+  </section>
+  <section class="card"><h2>Tu idea</h2>
+    <label>Tema o idea<textarea id="gIdea" rows="5" placeholder="Cuéntala como se la contarías a alguien">${esc(S.p.idea_propia || S.p.tema || "")}</textarea></label>
+    <label>Duración: <b id="gDurL" style="color:var(--ink)">18 s</b><input type="range" id="gDur" min="3" max="30" value="18"></label>
+    <button class="sec" data-act="guion" ${S.busy.guion ? "disabled" : ""}>${S.busy.guion ? '<span class="spin"></span> Escribiendo…' : "Escribir guion"}</button>
+  </section></div>
+  <section class="card"><div class="row" style="justify-content:space-between"><h2>${esc(S.p.titulo)}</h2>
+    <span class="${dur > 30 ? "warn" : "note"}" style="padding:4px 10px">Duración estimada: ${dur} s ${dur > 30 ? "(recorta, máximo 30 s)" : ""}</span></div>
+    ${S.lineas.map((l, k) => `<div class="line">
+      <select data-lp="${k}" aria-label="Quién habla">${S.reparto.map((r) => `<option value="${r.personaje_id}" ${r.personaje_id === l.personaje_id ? "selected" : ""}>${esc(per(r.personaje_id)?.nombre)}</option>`).join("")}</select>
+      <select data-le="${k}" aria-label="Emoción"><option value="">sin emoción</option>${EMOS.map((e) => `<option ${e === l.emocion ? "selected" : ""}>${e}</option>`).join("")}</select>
+      <input class="t" data-lt="${k}" value="${esc(l.texto)}" aria-label="Texto">
+      <button data-ld="${k}" aria-label="Borrar línea" style="height:40px;padding:0">✕</button></div>`).join("")}
+    <div class="row"><button data-act="agregarLinea" style="height:38px">+ Agregar línea</button>
+      <button class="pri" data-act="guardarLineas" style="height:38px" ${S.busy.guardar ? "disabled" : ""}>Guardar cambios</button>
+      <span class="note">Solo pueden hablar: ${S.reparto.map((r) => esc(per(r.personaje_id)?.nombre)).join(", ")}</span></div>
+  </section>`;
+}
+function vEscenario() {
+  return `${encabezado(3, "El escenario", "Se genera vacío, sin personajes, con estilo PS2.", "maestra", "Usar este escenario", !S.p.escenario_path)}
+  <div class="cols">
+  <section class="card"><h2>Describe el lugar</h2>
+    <label>Foto de referencia (opcional)<input type="file" id="eRef" accept="image/*"></label>
+    ${S.urls[S.p.referencia_path] ? `<img class="media" src="${S.urls[S.p.referencia_path]}" alt="Referencia">` : ""}
+    <label>¿Qué lugar es?<input id="eLugar" value="${esc(S.p.escenario_desc || "")}" placeholder="Ej. un pasillo de escuela con casilleros verdes"></label>
+    <label>¿Qué pasa ahí?<input id="eAccion" placeholder="Ej. un chico le habla a una chica"></label>
+    <label>Luz<select id="eLuz">${LUCES.map((l) => `<option ${l === S.p.luz ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    <label>Versiones<select id="eN"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+    <button class="sec" data-act="escenario" ${S.busy.esc ? "disabled" : ""}>${S.busy.esc ? '<span class="spin"></span> Generando…' : "Generar escenario"}</button>
+    <p class="note">Cada versión cuesta unos $0.08.</p>
+  </section>
+  <section class="card" style="flex:2 1 460px"><h2>Elige uno</h2>
+    <div class="grid">${[...new Set([...(S.versiones || []).map((v) => v.path), S.p.escenario_path].filter(Boolean))].map((x) => `<button class="pick ${x === S.p.escenario_path ? "on" : ""}" data-esc="${esc(x)}"><img class="media" src="${S.urls[x] || ""}" alt="Escenario"></button>`).join("") || '<p class="note">Aquí aparecen las versiones.</p>'}</div>
+  </section></div>`;
+}
+function vMaestra() {
+  return `${encabezado(4, "Personajes dentro del escenario", "La imagen maestra fija las tomas A (cuerpo completo), B (cintura) y C (close-up).", "voces", "Aprobar y pasar a voces", !S.p.maestra_path)}
+  <section class="card">
+    <div class="row">${S.reparto.map((r, i) => `<span class="chip" style="color:var(--ink);background:var(--side);border-color:var(--line)">Imagen ${i + 1}: hoja de ${esc(per(r.personaje_id)?.nombre)} · ${esc(r.lado || "")}</span>`).join("")}<span class="chip" style="color:var(--ink);background:var(--side);border-color:var(--line)">Imagen ${S.reparto.length + 1}: escenario</span></div>
+    ${S.urls[S.p.maestra_path] ? `<img class="media" src="${S.urls[S.p.maestra_path]}" alt="Imagen maestra con tomas A, B y C">` : '<p class="note">Todavía no hay imagen maestra.</p>'}
+    <div class="row"><button class="sec" data-act="maestra" ${S.busy.maestra ? "disabled" : ""}>${S.busy.maestra ? '<span class="spin"></span> Generando (≈1 min)…' : S.p.maestra_path ? "Rehacer imagen maestra" : "Generar imagen maestra"}</button><span class="note">≈ $0.12 por intento. Revisa: misma cara, personajes grandes, cada quien de su lado.</span></div>
+    ${S.p.prompt_maestra ? `<details><summary class="note">Ver prompt usado</summary><pre style="white-space:pre-wrap;font-size:12.5px;color:var(--mut)">${esc(S.p.prompt_maestra)}</pre></details>` : ""}
+  </section>`;
+}
+function vVoces() {
+  return `${encabezado(5, "Las voces", "Cada línea usa la voz fija de quien la dice. No se puede cambiar aquí.", "video", "Siguiente: video", !S.p.audio_path)}
+  <div class="row">${S.reparto.map((r) => { const x = per(r.personaje_id); return `<span class="chip">${esc(x?.nombre)} · ${lock} ${esc(x?.voz_nombre)}</span>`; }).join("")}</div>
+  <section class="card">
+    ${S.lineas.map((l) => { const x = per(l.personaje_id); return `<div class="row" style="padding:6px;border-radius:10px;background:var(--side)"><b style="width:110px">${esc(x?.nombre)}</b><span class="lock" style="width:120px">${lock} ${esc(x?.voz_nombre)}</span><span style="flex:1"><span class="note">${l.emocion ? "[" + esc(l.emocion) + "] " : ""}</span>${esc(l.texto)}</span></div>`; }).join("")}
+    ${S.urls[S.p.audio_path] ? `<audio controls src="${S.urls[S.p.audio_path]}" style="width:100%"></audio><span class="note">Duración: ${esc(S.p.duracion_seg)} s</span>` : ""}
+    <div class="row"><button class="sec" data-act="voces" ${S.busy.voces ? "disabled" : ""}>${S.busy.voces ? '<span class="spin"></span> Grabando voces…' : S.p.audio_path ? "Regenerar voces" : "Generar voces"}</button><span class="note">Centavos por guion.</span></div>
+  </section>`;
+}
+function vVideo() {
+  const costo = (Math.max(4, Math.ceil(Number(S.p.duracion_seg || 10))) * 0.1345).toFixed(2);
+  return `${encabezado(6, "Tu cutscene", "Seedance 2.5 Flash a 480p anima la imagen maestra con tus voces.", null)}
+  <section class="card">
+    ${S.urls[S.p.video_path] ? `<video class="media" controls src="${S.urls[S.p.video_path]}"></video>
+      <div class="row"><a href="${S.urls[S.p.video_path]}" download="${esc(S.p.titulo)}.mp4" target="_blank" rel="noopener"><button class="pri">Descargar MP4</button></a></div>`
+      : S.generando ? `<p><span class="spin"></span> Renderizando… ${S.cola != null ? "lugar en la fila: " + esc(S.cola) : ""} (suele tardar 1–4 min; puedes dejar esta pantalla abierta)</p>` : '<p class="note">Todavía no hay video.</p>'}
+    <div class="row"><button class="sec" data-act="video" ${S.generando || S.busy.video ? "disabled" : ""}>${S.p.video_path ? "Regenerar video" : "Generar video"} (≈ $${costo})</button>
+    <span class="note">Usa: hojas de ${S.reparto.map((r) => esc(per(r.personaje_id)?.nombre)).join(" y ")}, la imagen maestra y el audio de voces.</span></div>
+  </section>`;
+}
+function vLogin() {
+  return `<div class="card login"><h1>Estudio PS2</h1>
+  ${S.codigoEnviado ? `<p class="sub">Te mandé un código a ${esc(S.email)}. Escríbelo aquí.</p><label>Código<input id="lCode" inputmode="numeric" autocomplete="one-time-code"></label><button class="pri" data-act="verificar">Entrar</button>`
+    : `<p class="sub">Entra con tu correo; te llega un código.</p><label>Correo<input id="lEmail" type="email" autocomplete="email"></label><button class="pri" data-act="enviarCodigo">Enviar código</button>`}
+  </div>`;
+}
+function render() {
+  const r = $("#root");
+  if (!S.user) { r.innerHTML = vLogin(); return; }
+  const v = { inicio: vInicio, personajes: vPersonajes, guion: vGuion, escenario: vEscenario, maestra: vMaestra, voces: vVoces, video: vVideo }[S.vista];
+  const keep = {}; document.querySelectorAll("input:not([type=file]),textarea,select").forEach((e) => e.id && (keep[e.id] = e.value));
+  r.innerHTML = `<div class="app">${nav()}<main>${(S.p || S.vista === "inicio") ? v() : vInicio()}</main></div>`;
+  Object.entries(keep).forEach(([id, val]) => { const e = document.getElementById(id); if (e && !e.dataset.fresh) e.value = val; });
+  const d = $("#gDur"); if (d) { $("#gDurL").textContent = d.value + " s"; }
+  const vz = $("#nVoz"); if (vz) $("#nVozIdW").hidden = vz.value !== "__id";
+}
+
+// ---------- acciones ----------
+async function ir(v) { S.vista = v; if (S.p) await cargarProyecto(S.p.id); render(); scrollTo(0, 0); }
+async function setEstado(e) { await sb.from("proyectos").update({ estado: e, updated_at: new Date().toISOString() }).eq("id", S.p.id); }
+
+const ACT = {
+  async enviarCodigo() { S.email = $("#lEmail").value.trim(); const { error } = await sb.auth.signInWithOtp({ email: S.email }); if (error) return toast(error.message); S.codigoEnviado = true; render(); },
+  async verificar() { const { data, error } = await sb.auth.verifyOtp({ email: S.email, token: $("#lCode").value.trim(), type: "email" }); if (error) return toast(error.message); S.user = data.user; await cargarTodo(); render(); },
+  async salir() { await sb.auth.signOut(); location.reload(); },
+  async nuevo() { const { data, error } = await sb.from("proyectos").insert({ titulo: "Video sin título" }).select().single(); if (error) return toast(error.message); S.p = data; await ir("personajes"); },
+  crearPersonaje: () => ocupado("crear", async () => {
+    const f = $("#nFoto").files[0], nombre = $("#nNombre").value.trim();
+    let voz = $("#nVoz").value; const vozNombre = voz === "__id" ? "Voz propia" : voz; if (voz === "__id") voz = $("#nVozId").value.trim();
+    if (!f || !nombre || !voz) throw new Error("Pon foto, nombre y voz");
+    const foto_path = await subir(f, "fotos");
+    const { data, error } = await sb.from("personajes").insert({ nombre, voz_id: voz, voz_nombre: vozNombre, foto_path, descripcion: $("#nDesc").value.trim() || null }).select().single();
+    if (error) throw new Error(error.code === "23505" ? "Ese nombre o esa voz ya la usa otro personaje" : error.message);
+    await cargarTodo(); render(); toast("Personaje creado. Generando su hoja PS2…");
+    await api("hoja", { personaje_id: data.id }); await cargarTodo();
+    if (S.p && !enReparto(data.id)) await toggle(data.id);
+  }),
+  ideas: () => ocupado("ideas", async () => { S.ideas = (await api("ideas", { contexto: $("#gIdea")?.value || "" })).ideas; }),
+  guion: () => ocupado("guion", async () => {
+    const t = $("#gIdea").value.trim(); if (!t) throw new Error("Escribe o elige un tema");
+    await api("guion", { proyecto_id: S.p.id, idea_propia: t, duracion_seg: Number($("#gDur").value) }); await cargarProyecto(S.p.id);
+  }),
+  agregarLinea() { leerLineas(); S.lineas.push({ personaje_id: S.reparto[0]?.personaje_id, emocion: "", texto: "" }); render(); },
+  guardarLineas: () => ocupado("guardar", guardarLineas),
+  escenario: () => ocupado("esc", async () => {
+    const lugar = $("#eLugar").value.trim(); if (!lugar) throw new Error("Describe el lugar");
+    let referencia_path = S.p.referencia_path; const f = $("#eRef").files[0]; if (f) referencia_path = await subir(f, "referencias");
+    const r = await api("escenario", { proyecto_id: S.p.id, lugar, accion: $("#eAccion").value.trim() || undefined, luz: $("#eLuz").value, versiones: Number($("#eN").value), referencia_path });
+    S.versiones = r.versiones; r.versiones.forEach((v) => (S.urls[v.path] = v.url)); await cargarProyecto(S.p.id);
+  }),
+  maestra: () => ocupado("maestra", async () => { const r = await api("maestra", { proyecto_id: S.p.id }); S.urls[r.maestra_path] = r.url; await cargarProyecto(S.p.id); await cargarTodo(); }),
+  voces: () => ocupado("voces", async () => { const r = await api("voces", { proyecto_id: S.p.id }); S.urls[r.audio_path] = r.url; await cargarProyecto(S.p.id); await cargarTodo(); }),
+  video: () => ocupado("video", async () => { const r = await api("video", { proyecto_id: S.p.id }); S.generando = r.generacion_id; vigilar(); }),
+};
+async function vigilar() {
+  if (!S.generando) return;
+  try {
+    const r = await api("estado", { generacion_id: S.generando });
+    if (r.estado === "listo") { S.generando = null; await cargarProyecto(S.p.id); await cargarTodo(); toast("¡Video listo!"); render(); return; }
+    if (r.estado === "error") { S.generando = null; toast("El video falló: " + (r.error || ""), 10000); render(); return; }
+    S.cola = r.cola; render();
+  } catch (e) { toast(e.message); }
+  setTimeout(vigilar, 10000);
+}
+function leerLineas() {
+  S.lineas = S.lineas.map((l, k) => ({ ...l, personaje_id: document.querySelector(`[data-lp="${k}"]`)?.value ?? l.personaje_id, emocion: document.querySelector(`[data-le="${k}"]`)?.value ?? l.emocion, texto: document.querySelector(`[data-lt="${k}"]`)?.value ?? l.texto }));
+}
+async function guardarLineas() {
+  leerLineas();
+  const filas = S.lineas.filter((l) => l.texto.trim()).map((l, i) => ({ proyecto_id: S.p.id, orden: i, personaje_id: l.personaje_id, emocion: l.emocion || null, texto: l.texto.trim() }));
+  await sb.from("lineas").delete().eq("proyecto_id", S.p.id);
+  if (filas.length) { const { error } = await sb.from("lineas").insert(filas); if (error) throw new Error(error.message); }
+  await sb.from("proyectos").update({ audio_path: null, updated_at: new Date().toISOString() }).eq("id", S.p.id);
+  await cargarProyecto(S.p.id); toast("Guion guardado");
+}
+async function toggle(id) {
+  if (enReparto(id)) {
+    const { error } = await sb.from("proyecto_personajes").delete().eq("proyecto_id", S.p.id).eq("personaje_id", id);
+    if (error) toast(error.code === "23503" ? "Ese personaje tiene líneas en el guion; bórralas primero" : error.message);
+  } else {
+    const lado = S.reparto.length === 0 ? "izquierda" : S.reparto.length === 1 ? "derecha" : "centro";
+    await sb.from("proyecto_personajes").insert({ proyecto_id: S.p.id, personaje_id: id, lado, orden: S.reparto.length });
+  }
+  await cargarProyecto(S.p.id); render();
+}
+
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("button,[data-go]"); if (!b) return;
+  const d = b.dataset;
+  try {
+    if (d.go) { if (d.go === "inicio") { S.p = null; S.vista = "inicio"; await cargarTodo(); render(); } else await ir(d.go); }
+    else if (d.act) await ACT[d.act]();
+    else if (d.abrir) { await cargarProyecto(d.abrir); S.vista = S.p.estado === "listo" ? "video" : S.p.estado; render(); }
+    else if (d.toggle) await toggle(d.toggle);
+    else if (d.hoja) await ocupado("hoja" + d.hoja, async () => { await api("hoja", { personaje_id: d.hoja }); await cargarTodo(); });
+    else if (d.idea) { const i = S.ideas[d.idea]; $("#gIdea").value = `${i.tema}: ${i.sinopsis}`; $("#gDur").value = Math.min(30, i.duracion_seg || 18); $("#gDurL").textContent = $("#gDur").value + " s"; }
+    else if (d.ld) { leerLineas(); S.lineas.splice(Number(d.ld), 1); render(); }
+    else if (d.esc) { await api("elegirEscenario", { proyecto_id: S.p.id, path: d.esc }); await cargarProyecto(S.p.id); render(); }
+    else if (d.sig) {
+      if (S.vista === "guion") await guardarLineas();
+      if (S.vista === "maestra") await api("aprobarMaestra", { proyecto_id: S.p.id });
+      const orden = PASOS.map(([k]) => k);
+      if (orden.indexOf(S.p.estado) < orden.indexOf(d.sig)) await setEstado(d.sig);
+      await ir(d.sig);
+    }
+  } catch (err) { toast(err.message, 8000); }
+});
+document.addEventListener("input", (e) => {
+  if (e.target.id === "gDur") $("#gDurL").textContent = e.target.value + " s";
+  if (e.target.id === "nVoz") $("#nVozIdW").hidden = e.target.value !== "__id";
+});
+document.addEventListener("change", async (e) => {
+  const l = e.target.dataset.lado;
+  if (l) { await sb.from("proyecto_personajes").update({ lado: e.target.value }).eq("proyecto_id", S.p.id).eq("personaje_id", l); await cargarProyecto(S.p.id); }
+});
+
+const { data: { session } } = await sb.auth.getSession();
+if (session) { S.user = session.user; await cargarTodo(); }
+render();
+</script>
+</body>
+</html>
