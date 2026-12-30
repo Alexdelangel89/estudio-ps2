@@ -168,7 +168,7 @@ async function cargarProyecto(id) {
 }
 const per = (id) => S.personajes.find((x) => x.id === id);
 const enReparto = (id) => S.reparto.some((r) => r.personaje_id === id);
-const segs = () => S.lineas.reduce((n, l, i) => n + Math.max(4, Math.min(15, Math.ceil(Math.min(1.5, Number(l.pausa_seg || 0)) + (l.voz_dur ? Number(l.voz_dur) : String(l.texto || "").split(/\s+/).filter(Boolean).length / 2.5) + (String(l.accion || "").trim() ? 1.5 : 0.6) + (i === S.lineas.length - 1 ? 2 : 0)))), 0);
+const segs = () => S.lineas.reduce((n, l, i) => n + Math.max(4, Math.min(15, Math.ceil(Math.min(1.5, Number(l.pausa_seg || 0)) + (l.voz_dur ? Number(l.voz_dur) : String(l.texto || "").split(/\s+/).filter(Boolean).length / 2.5) + (String(l.texto || "").trim() ? 0.3 : 3) + (i === S.lineas.length - 1 ? 2 : 0)))), 0);
 
 // ---------- vistas ----------
 function nav() {
@@ -317,7 +317,7 @@ function vVoces() {
     <div class="row"><button class="sec" data-act="voces" ${S.busy.voces ? "disabled" : ""}>${S.busy.voces ? '<span class="spin"></span> Grabando voces…' : S.p.audio_path ? "Regenerar voces" : "Generar voces"}</button><span class="note">Centavos por guion.</span></div>
   </section>`;
 }
-function durEsc(l, i) { const ult = i === S.lineas.length - 1; return Math.max(4, Math.min(15, Math.ceil(Math.min(1.5, Number(l.pausa_seg || 0)) + Number(l.voz_dur || 0) + (String(l.accion || "").trim() ? 1.5 : 0.6) + (ult ? 2 : 0)))); }
+function durEsc(l, i) { const ult = i === S.lineas.length - 1; return Math.max(4, Math.min(15, Math.ceil(Math.min(1.5, Number(l.pausa_seg || 0)) + Number(l.voz_dur || 0) + (String(l.texto || "").trim() ? 0.3 : 3) + (ult ? 2 : 0)))); }
 function costoEsc(l, i) { const d = durEsc(l, i); return d * 0.1345 + (String(l.texto || "").trim() ? (d / 60) * 0.7 : 0); }
 function vVideo() {
   const tomas = Array.isArray(S.p.tomas) ? S.p.tomas : [];
@@ -346,7 +346,8 @@ function vVideo() {
 }
 function escHechas() {
   const orden = S.reparto.map((r) => r.personaje_id);
-  return S.lineas.filter((l) => l.esc_path && S.urls[l.esc_path]).map((l) => { const a = Math.min(1.5, Number(l.pausa_seg || 0)); return { url: S.urls[l.esc_path], text: String(l.texto || "").trim(), a, b: a + Number(l.voz_dur || 0) + 0.15, k: Math.max(0, orden.indexOf(l.personaje_id)) % COLORES.length }; });
+  const ultL = S.lineas[S.lineas.length - 1];
+  return S.lineas.filter((l) => l.esc_path && S.urls[l.esc_path]).map((l) => { const a = Math.min(1.5, Number(l.pausa_seg || 0)); const habla = String(l.texto || "").trim(); return { url: S.urls[l.esc_path], text: habla, a, b: a + Number(l.voz_dur || 0) + 0.15, fin: habla && l !== ultL ? a + Number(l.voz_dur || 0) + 0.4 : Infinity, k: Math.max(0, orden.indexOf(l.personaje_id)) % COLORES.length }; });
 }
 let ESC = null;
 function pararEsc() { if (ESC) { ESC.stop = true; try { ESC.amb?.pause(); ESC.vid?.pause(); } catch (_) {} } }
@@ -394,7 +395,7 @@ async function reproducirEsc(grabar) {
     }
     if (amb && amb.paused) amb.play().catch(() => {});
     await vid.play().catch(() => {});
-    await new Promise((ok) => { const chk = setInterval(() => { if (st.stop || vid.ended) { clearInterval(chk); ok(); } }, 100); });
+    await new Promise((ok) => { const chk = setInterval(() => { if (st.stop || vid.ended || vid.currentTime >= e.fin) { clearInterval(chk); vid.pause(); ok(); } }, 100); });
   }
   cancelAnimationFrame(raf); if (sub) sub.textContent = ""; if (amb) amb.pause();
   if (grabar && rec) {
