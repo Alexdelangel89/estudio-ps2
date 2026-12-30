@@ -85,6 +85,16 @@ const REGLAS_BASE = `- Mi protagonista es Alex Jack: estoico, con dinero, seguro
 const COLORES = ["#ffffff", "#ffd84d", "#6fd3ff", "#ff8a8a", "#9cff8a"];
 function subsData() { const orden = S.reparto.map((r) => r.personaje_id); return (S.lineas || []).filter((l) => l.t_fin != null && l.t_ini != null).map((l) => ({ a: Number(l.t_ini), b: Number(l.t_fin), text: l.texto, k: Math.max(0, orden.indexOf(l.personaje_id)) % COLORES.length })); }
 function vttURL() { const c = subsData(); if (!c.length) return ""; const f = (n) => new Date(n * 1000).toISOString().substr(11, 12); const body = "WEBVTT\n\n" + c.map((x, i) => `${i + 1}\n${f(x.a)} --> ${f(x.b)}\n<c.k${x.k}>${x.text}</c>`).join("\n\n"); return URL.createObjectURL(new Blob([body], { type: "text/vtt" })); }
+const VP = { ac: null, bufs: {}, srcs: [] };
+function pararSonidos() { VP.srcs.forEach((x) => { try { x.stop(); } catch (e) {} }); VP.srcs = []; }
+async function bufSon(p) { if (!VP.bufs[p]) VP.bufs[p] = VP.ac.decodeAudioData(await (await fetch(S.urls[p])).arrayBuffer()); return VP.bufs[p]; }
+async function sonarDesde(v) {
+  const son = S.p?.sonidos; if (!son) return; VP.ac = VP.ac || new AudioContext(); await VP.ac.resume(); pararSonidos();
+  const t = v.currentTime, t0 = VP.ac.currentTime;
+  if (son.ambiente && S.urls[son.ambiente]) { const b = await bufSon(son.ambiente); const x = VP.ac.createBufferSource(); x.buffer = b; x.loop = true; const g = VP.ac.createGain(); g.gain.value = 0.35; x.connect(g); g.connect(VP.ac.destination); x.start(t0, t % b.duration); VP.srcs.push(x); }
+  for (const e of son.efectos || []) { if (!S.urls[e.path]) continue; const b = await bufSon(e.path); const x = VP.ac.createBufferSource(); x.buffer = b; const g = VP.ac.createGain(); g.gain.value = 0.9; x.connect(g); g.connect(VP.ac.destination); const d = Number(e.t) - t; if (d >= 0) x.start(t0 + d); else if (-d < b.duration) x.start(t0, -d); else continue; VP.srcs.push(x); }
+}
+function prepararVista() { const v = document.getElementById("vid"); if (!v || v.dataset.bound) return; v.dataset.bound = "1"; v.addEventListener("play", () => sonarDesde(v)); ["pause", "seeking", "ended"].forEach((ev) => v.addEventListener(ev, pararSonidos)); v.addEventListener("seeked", () => { if (!v.paused) sonarDesde(v); }); }
 function envolver(ctx, t, max) { const out = []; let cur = ""; for (const w of t.split(" ")) { const p = cur ? cur + " " + w : w; if (ctx.measureText(p).width > max && cur) { out.push(cur); cur = w; } else cur = p; } if (cur) out.push(cur); return out; }
 const EMOS = ["serious","calm","sarcastic","bored","annoyed","angry","surprised","hesitant","thoughtful","excited","laughing","whispering","sighs","sad"];
 const LUCES = ["Fluorescente de techo","Atardecer cálido","Noche con luz azul","Neón","Luz de día"];
@@ -273,6 +283,7 @@ function vEscenario() {
     <label>¿Qué pasa ahí?<input id="eAccion" value="${esc(S.reparto.map((r) => per(r.personaje_id)?.nombre).filter(Boolean).join(", ") + (S.p.titulo ? " en la escena: " + S.p.titulo : " conversan"))}"></label>
     <label>Luz<select id="eLuz">${LUCES.map((l) => `<option ${l === S.p.luz ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     <label>Versiones<select id="eN"><option selected>1</option><option>2</option><option>3</option><option>4</option></select></label>
+    <label>¿Quieres cambiar algo? Escríbelo aquí y se aplica al generar (opcional)<textarea id="ajEsc" rows="2" placeholder="Ej. más oscuro, con ventanas, sin refrigerador"></textarea></label>
     <button class="sec" data-act="escenario" ${S.busy.esc ? "disabled" : ""}>${S.busy.esc ? '<span class="spin"></span> Generando…' : "Generar escenario"}</button>
     <p class="note">Ya viene llenado con lo de tu guion; solo cámbialo si quieres. Genera 1 (unos $0.08) y, si no te gusta, otra. Los ángulos (las 3 tomas) se crean solos en el siguiente paso a partir de este escenario.</p>
   </section>
@@ -287,6 +298,7 @@ function vMaestra() {
     ${S.urls[S.p.maestra_path] ? `<img class="media" src="${S.urls[S.p.maestra_path]}" alt="Imagen maestra con tomas A, B y C">` : '<p class="note">Todavía no hay imagen maestra.</p>'}
     <div class="row">${["Toma A", "Toma B", "Toma C", "Toma D", "Toma E", "Toma F"].map((t, i) => `<label style="flex:1 1 30%">${t}<select id="tom${i}">${[["general","Cuerpo completo, los dos"],["medio","Medio, de la cintura arriba"],["closeup","Close-up a tu protagonista"],["closeup2","Close-up al otro personaje"],["hombro","Por encima del hombro de tu protagonista (se ve su espalda y el otro le habla)"],["hombro2","Por encima del hombro del otro (tu protagonista de frente)"],["perfil","De perfil, los dos frente a frente"],["frontal","Tu protagonista de frente a cámara"]].map(([v, n]) => `<option value="${v}" ${v === ["general","medio","hombro","hombro2","closeup","closeup2"][i] ? "selected" : ""}>${n}</option>`).join("")}</select></label>`).join("")}</div>
     <p class="note">Tu protagonista es el primer personaje que agregaste al video. El video corta entre estas 6 tomas según quién habla. El personaje en "centro" no sale aquí: entra en el video desde su hoja.</p>
+    <label>¿Quieres cambiar algo? Escríbelo aquí y se aplica al generar (opcional)<textarea id="ajMae" rows="2" placeholder="Ej. que el Godín esté más gordo, que Alex no sonría, más cerca en el close-up"></textarea></label>
     <div class="row"><button class="sec" data-act="maestra" ${S.busy.maestra ? "disabled" : ""}>${S.busy.maestra ? '<span class="spin"></span> Generando (≈1 min)…' : S.p.maestra_path ? "Rehacer imagen maestra" : "Generar imagen maestra"}</button><span class="note">≈ $0.12 por intento. Revisa: misma cara, personajes grandes, cada quien de su lado.</span></div>
     ${S.p.prompt_maestra ? `<details><summary class="note">Ver prompt usado</summary><pre style="white-space:pre-wrap;font-size:12.5px;color:var(--mut)">${esc(S.p.prompt_maestra)}</pre></details>` : ""}
   </section>`;
@@ -307,12 +319,14 @@ function vVideo() {
     ${S.urls[S.p.video_path] ? `<video class="media" id="vid" controls crossorigin="anonymous" src="${S.urls[S.p.video_path]}">${subsData().length ? `<track default kind="subtitles" srclang="es" label="Subtítulos" src="${vttURL()}">` : ""}</video>
       <div class="row"><a href="${S.urls[S.p.video_path]}" download="${esc(S.p.titulo)}.mp4" target="_blank" rel="noopener"><button>Descargar video original</button></a></div>
       <section class="card" style="margin-top:12px"><h2>Sonidos (ambiente y efectos)</h2>
-        ${S.p.sonidos ? `<p class="note">Ambiente: ${esc(S.p.sonidos.ambiente_prompt || "")}</p>${(S.p.sonidos.efectos || []).map((e) => `<div class="note">${Number(e.t).toFixed(1)} s · ${esc(e.prompt)}</div>`).join("")}` : `<p class="note">Se generan solos al darle Generar video: la IA lee tu guion, crea el ambiente y cada efecto, y se mezclan en el segundo exacto al descargar el video final.</p>`}
-        <div class="row"><button class="sec" data-act="sonidos" ${S.busy.sonidos ? "disabled" : ""}>${S.busy.sonidos ? '<span class="spin"></span> Generando sonidos…' : (S.p.sonidos ? "Rehacer sonidos" : "Generar sonidos") + " (≈ $0.06)"}</button></div>
+        ${S.p.sonidos ? `<p class="note">Ambiente: ${esc(S.p.sonidos.ambiente_prompt || "")}</p>${(S.p.sonidos.efectos || []).map((e) => `<div class="note">${Number(e.t).toFixed(1)} s · ${esc(e.prompt)}</div>`).join("")}` : `<p class="note">La vista previa de arriba ya suena con ambiente y efectos. Se generan solos al darle Generar video: la IA lee tu guion, crea el ambiente y cada efecto, y se mezclan en el segundo exacto al descargar el video final.</p>`}
+        <label>¿Quieres cambiar algo? Escríbelo aquí y se aplica al generar (opcional)<textarea id="ajSon" rows="2" placeholder="Ej. microondas más fuerte, que se oiga la puerta, oficina más silenciosa"></textarea></label>
+    <div class="row"><button class="sec" data-act="sonidos" ${S.busy.sonidos ? "disabled" : ""}>${S.busy.sonidos ? '<span class="spin"></span> Generando sonidos…' : (S.p.sonidos ? "Rehacer sonidos" : "Generar sonidos") + " (≈ $0.06)"}</button></div>
       </section>
       <div class="row" style="margin-top:12px"><label style="display:flex;flex-direction:row;align-items:center;gap:8px;margin:0"><input type="checkbox" id="conSubs" checked style="width:auto"> Con subtítulos</label>
         <button class="pri" data-act="quemar" ${S.busy.quemar ? "disabled" : ""}>${S.busy.quemar ? '<span class="spin"></span> Grabando video final…' : "Descargar video final (sonidos + subtítulos)"}</button></div>`
       : S.generando ? `<p><span class="spin"></span> Renderizando… ${S.cola != null ? "lugar en la fila: " + esc(S.cola) : ""} (suele tardar 1–4 min; puedes dejar esta pantalla abierta)</p>` : '<p class="note">Todavía no hay video.</p>'}
+    <label>¿Quieres cambiar algo? Escríbelo aquí y se aplica al generar (opcional)<textarea id="ajVid" rows="2" placeholder="Ej. que Alex no mueva las manos, remate en close-up, el asistente entra más rápido"></textarea></label>
     <div class="row"><button class="sec" data-act="video" ${S.generando || S.busy.video ? "disabled" : ""}>${S.p.video_path ? "Regenerar video" : "Generar video"} (≈ $${(Number(costo) + 0.06).toFixed(2)} con sonidos)</button>
     <span class="note">Usa: hojas de ${S.reparto.map((r) => esc(per(r.personaje_id)?.nombre)).join(" y ")}, la imagen maestra y el audio de voces.</span></div>
   </section>`;
@@ -331,6 +345,7 @@ function render() {
   r.innerHTML = `<div class="app">${nav()}<main>${(S.p || S.vista === "inicio") ? v() : vInicio()}</main></div>`;
   Object.entries(keep).forEach(([id, val]) => { const e = document.getElementById(id); if (e && !e.dataset.fresh && (e.tagName !== "SELECT" || [...e.options].some((o) => o.value === val))) e.value = val; });
   const d = $("#gDur"); if (d) { $("#gDurL").textContent = d.value + " s"; }
+  if (S.vista === "video") prepararVista();
 }
 
 // ---------- acciones ----------
@@ -372,7 +387,7 @@ const ACT = {
     const t = $("#gTal").value.trim(); if (!t) throw new Error("Pega tu guion");
     await api("guion", { proyecto_id: S.p.id, guion_texto: t }); await cargarProyecto(S.p.id);
   }),
-  sonidos: () => ocupado("sonidos", async () => { await api("sonidos", { proyecto_id: S.p.id }); await cargarProyecto(S.p.id); await cargarTodo(); toast("Sonidos listos"); }),
+  sonidos: () => ocupado("sonidos", async () => { await api("sonidos", { proyecto_id: S.p.id, ajuste: $("#ajSon")?.value.trim() || undefined }); await cargarProyecto(S.p.id); await cargarTodo(); toast("Sonidos listos"); }),
   guardarReglas: () => ocupado("reglas", async () => {
     const r = $("#reglas").value.trim(); const { error } = await sb.from("ajustes").upsert({ owner: S.user.id, reglas: r, updated_at: new Date().toISOString() }); if (error) throw new Error(error.message); S.reglas = r; toast("Reglas guardadas");
   }),
@@ -403,12 +418,12 @@ const ACT = {
   escenario: () => ocupado("esc", async () => {
     const lugar = $("#eLugar").value.trim(); if (!lugar) throw new Error("Describe el lugar");
     let referencia_path = S.p.referencia_path; const f = S.ref; if (f) referencia_path = await subir(f, "referencias");
-    const r = await api("escenario", { proyecto_id: S.p.id, lugar, que_pasa: $("#eAccion").value.trim() || undefined, luz: $("#eLuz").value, versiones: Number($("#eN").value), referencia_path });
+    const r = await api("escenario", { proyecto_id: S.p.id, lugar, que_pasa: $("#eAccion").value.trim() || undefined, luz: $("#eLuz").value, versiones: Number($("#eN").value), referencia_path, ajuste: $("#ajEsc")?.value.trim() || undefined });
     S.versiones = r.versiones; r.versiones.forEach((v) => (S.urls[v.path] = v.url)); await cargarProyecto(S.p.id);
   }),
-  maestra: () => ocupado("maestra", async () => { const r = await api("maestra", { proyecto_id: S.p.id, tomas: [0, 1, 2, 3, 4, 5].map((i) => $("#tom" + i)?.value || "general") }); S.urls[r.maestra_path] = r.url; await cargarProyecto(S.p.id); await cargarTodo(); }),
+  maestra: () => ocupado("maestra", async () => { const r = await api("maestra", { proyecto_id: S.p.id, tomas: [0, 1, 2, 3, 4, 5].map((i) => $("#tom" + i)?.value || "general"), ajuste: $("#ajMae")?.value.trim() || undefined }); S.urls[r.maestra_path] = r.url; await cargarProyecto(S.p.id); await cargarTodo(); }),
   voces: () => ocupado("voces", async () => { const r = await api("voces", { proyecto_id: S.p.id }); S.urls[r.audio_path] = r.url; await cargarProyecto(S.p.id); await cargarTodo(); }),
-  video: () => ocupado("video", async () => { const r = await api("video", { proyecto_id: S.p.id }); S.generando = r.generacion_id; vigilar(); api("sonidos", { proyecto_id: S.p.id }).then(async () => { await cargarProyecto(S.p.id); render(); toast("Sonidos listos"); }).catch((e) => toast("Sonidos: " + e.message)); }),
+  video: () => ocupado("video", async () => { const r = await api("video", { proyecto_id: S.p.id, ajuste: $("#ajVid")?.value.trim() || undefined }); S.generando = r.generacion_id; vigilar(); api("sonidos", { proyecto_id: S.p.id, ajuste: $("#ajSon")?.value.trim() || undefined }).then(async () => { await cargarProyecto(S.p.id); render(); toast("Sonidos listos"); }).catch((e) => toast("Sonidos: " + e.message)); }),
 };
 async function vigilar() {
   clearTimeout(vigilar.t);
@@ -461,7 +476,7 @@ document.addEventListener("click", async (e) => {
     else if (d.abrir) { await cargarProyecto(d.abrir); S.vista = S.p.estado === "listo" ? "video" : S.p.estado; render(); }
     else if (d.qf) { URL.revokeObjectURL(S.fotos[d.qf].url); S.fotos.splice(Number(d.qf), 1); render(); }
     else if (d.toggle) await toggle(d.toggle);
-    else if (d.hoja) await ocupado("hoja" + d.hoja, async () => { await api("hoja", { personaje_id: d.hoja }); await cargarTodo(); });
+    else if (d.hoja) { const aj = (window.prompt("¿Quieres cambiar algo en la hoja? Escríbelo (o deja vacío para rehacerla igual):", "") ?? null); if (aj === null) return; await ocupado("hoja" + d.hoja, async () => { await api("hoja", { personaje_id: d.hoja, ajuste: aj.trim() || undefined }); await cargarTodo(); }); }
     else if (d.idea) { const i = S.ideas[d.idea]; $("#gIdea").value = `${i.tema}: ${i.sinopsis}`; $("#gDur").value = Math.min(30, i.duracion_seg || 18); $("#gDurL").textContent = $("#gDur").value + " s"; }
     else if (d.ld) { leerLineas(); S.lineas.splice(Number(d.ld), 1); render(); try { await guardarLineas(); toast("Guion guardado"); } catch (err) { toast("No se guardó: " + err.message); } }
     else if (d.esc) { await api("elegirEscenario", { proyecto_id: S.p.id, path: d.esc }); await cargarProyecto(S.p.id); render(); }
