@@ -60,7 +60,8 @@ video::cue{background:transparent;font-family:Arial,Helvetica,sans-serif;font-we
 .login{max-width:420px;margin:12vh auto;padding:28px}
 .toast{position:fixed;right:18px;bottom:18px;max-width:420px;z-index:9;padding:12px 16px;border-radius:12px;background:#1A2148;border:1px solid var(--line2)}
 @media(max-width:700px){main{padding:20px 16px}.line{grid-template-columns:1fr 1fr}.line .t{grid-column:1/-1}}
-.subE{position:absolute;left:4%;right:4%;bottom:7%;text-align:center;font-family:Arial,Helvetica,sans-serif;font-weight:500;font-size:clamp(13px,2.9vw,24px);line-height:1.2;color:#fff;text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 2px 3px rgba(0,0,0,.8);pointer-events:none}
+.trim{position:relative;height:34px;max-width:520px;margin-top:8px}.trimbar{position:absolute;left:0;right:0;top:12px;height:10px;border-radius:5px;background:#2a2f45}.trimsel{position:absolute;top:0;bottom:0;background:#7c6cf6;border-radius:5px}.trim input[type=range]{position:absolute;left:0;right:0;top:0;width:100%;height:34px;margin:0;padding:0;border:0;box-shadow:none;background:none;pointer-events:none;-webkit-appearance:none;appearance:none}.trim input[type=range]::-webkit-slider-runnable-track{background:none;border:0}.trim input[type=range]::-webkit-slider-thumb{pointer-events:auto;-webkit-appearance:none;width:14px;height:30px;border-radius:4px;background:#ffd84d;border:2px solid #000;cursor:ew-resize}.trim input[type=range]::-moz-range-thumb{pointer-events:auto;width:12px;height:28px;border-radius:4px;background:#ffd84d;border:2px solid #000;cursor:ew-resize}.trim input[type=range]::-moz-range-track{background:none}.strip{display:flex;gap:2px;max-width:760px;height:26px;margin:8px 0}.strip div{background:#3b3570;border-radius:4px;color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center;min-width:14px}
+.subE{position:absolute;left:4%;right:4%;bottom:7%;text-align:center;font-family:"Roboto Condensed","Arial Narrow",Arial,sans-serif;font-weight:700;font-size:clamp(12px,2.7vw,22px);line-height:1.15;color:#fff;text-shadow:-1.5px -1.5px 0 #000,1.5px -1.5px 0 #000,-1.5px 1.5px 0 #000,1.5px 1.5px 0 #000,0 -1.5px 0 #000,0 1.5px 0 #000,-1.5px 0 0 #000,1.5px 0 0 #000;pointer-events:none}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@700&display=swap">
 </head>
@@ -84,6 +85,7 @@ const REGLAS_BASE = `- Mi protagonista es Alex Jack: estoico, con dinero, seguro
 - Fórmula: alguien lo humilla o le presume, él aguanta serio, algo voltea la situación y él remata en 2 a 5 palabras.
 - Máximo 3 personajes por video: Alex Jack, el que presume y uno que entra con una sola línea.
 - Subtítulos: nunca muestran el nombre del personaje; cada personaje tiene su propio color.`;
+function oscurecer(h) { const n = parseInt(h.slice(1), 16); const f = (c) => Math.round(c * 0.78); return "#" + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => f(c).toString(16).padStart(2, "0")).join(""); }
 const COLORES = ["#ffd84d", "#6fd3ff", "#ffffff", "#9cff8a", "#ff9ecf", "#ffa94d", "#c9a7ff"];
 function colorIdx(pid) { const usados = {}; const lista = S.reparto.map((r) => r.personaje_id); if (!lista.includes(pid)) lista.push(pid); for (const id of lista) { const nm = per(id)?.nombre || ""; let k; if (/alex jack/i.test(nm)) k = 0; else { let h = 0; for (const ch of (nm || id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; k = 1 + (h % (COLORES.length - 1)); let n = 0; while (Object.values(usados).includes(k) && n++ < COLORES.length) k = 1 + (k % (COLORES.length - 1)); } usados[id] = k; } return usados[pid]; }
 function subsData() { const orden = S.reparto.map((r) => r.personaje_id); return (S.lineas || []).filter((l) => l.t_fin != null && l.t_ini != null).map((l) => ({ a: Number(l.t_ini), b: Number(l.t_fin), text: l.texto, k: colorIdx(l.personaje_id) })); }
@@ -332,24 +334,39 @@ function vVideo() {
   <section class="card"><h2>Vista previa: todas las escenas unidas</h2>
     <p class="note">${hechas.length} de ${S.lineas.length} escenas hechas · video completo ≈ ${total} s · lo que falta cuesta ≈ $${falta.toFixed(2)}</p>
     ${falta > 0 && !faltaVoz ? `<div class="row"><button class="pri" data-act="todasEsc" ${S.busy.todasEsc ? "disabled" : ""}>${S.busy.todasEsc ? '<span class="spin"></span> Mandando escenas…' : "Generar todas las que faltan a la vez · $" + falta.toFixed(2)}</button><span class="note">Se hacen todas al mismo tiempo: tardan lo mismo que una sola (~6 min).</span></div>` : ""}
-    ${hechas.length ? `<div style="position:relative;max-width:760px"><video class="media" id="vidE" playsinline crossorigin="anonymous"></video><div id="subE" class="subE"></div></div>
+    ${hechas.length ? `${stripHTML(hechas)}<div style="position:relative;max-width:760px"><video class="media" id="vidE" playsinline crossorigin="anonymous"></video><div id="subE" class="subE"></div></div>
     <div class="row"><button class="pri" data-act="verTodo">▶ Reproducir todo</button><button class="sec" data-act="pararTodo">■ Parar</button>
     <label style="display:flex;flex-direction:row;align-items:center;gap:8px;margin:0"><input type="checkbox" id="conSubs" checked style="width:auto"> Con subtítulos</label>
     <button data-act="quemarEsc" ${S.busy.quemarEsc ? "disabled" : ""}>${S.busy.quemarEsc ? '<span class="spin"></span> Grabando video final…' : "⬇ Descargar video final"}</button></div>` : '<p class="note">Aquí se ven unidas las escenas en cuanto tengas la primera.</p>'}
   </section>
   ${S.lineas.map((l, i) => { const pend = S.escPend?.[l.id]; const d = durEsc(l, i); return `<section class="card"><h2>Escena ${i + 1} · ${nombre(l.personaje_id)} · ${d} s</h2>
     <p class="note">${String(l.texto || "").trim() ? "“" + esc(l.texto) + "”" : "(sin diálogo)"}${l.accion ? "<br>Acción: " + esc(l.accion) : ""}</p>
-    ${l.esc_path && S.urls[l.esc_path] ? `<video class="media" controls playsinline src="${S.urls[l.esc_path]}" style="max-width:520px"></video>` : ""}
+    ${l.esc_path && S.urls[l.esc_path] ? `<video class="media" id="ev-${l.id}" controls playsinline src="${S.urls[l.esc_path]}" style="max-width:520px"></video>${trimHTML(l, i)}` : ""}
     ${pend ? `<p><span class="spin"></span> ${S.escPaso?.[l.id] === "labios" ? "Ajustando la boca a tu voz…" : "Generando escena…"} (1–3 min, puedes seguir con otras)</p>` : ""}
     <div class="row"><select id="tsel-${l.id}" style="max-width:280px"><option value="">Toma automática</option>${tomas.map((t) => `<option value="${t.letra}">Toma ${t.letra} · ${esc((t.quien || []).join(" y "))}</option>`).join("")}</select>
     <input id="aj-${l.id}" placeholder="¿Cambiar algo de esta escena? (opcional)" style="flex:1;min-width:200px"></div>
     <div class="row"><button class="${l.esc_path ? "sec" : "pri"}" data-escena="${l.id}" ${pend || faltaVoz ? "disabled" : ""}>${l.esc_path ? "↻ Rehacer esta escena" : "Generar esta escena"} · $${costoEsc(l, i).toFixed(2)}</button></div>
   </section>`; }).join("")}`;
 }
+function autoFin(l, i) { const habla = String(l.texto || "").trim(); const a = Math.min(1.5, Number(l.pausa_seg || 0)); const D = Number(l.esc_dur || durEsc(l, i)); return habla && i !== S.lineas.length - 1 ? Math.min(D, a + Number(l.voz_dur || 0) + 0.4) : D; }
+function trimHTML(l, i) { const D = Number(l.esc_dur || durEsc(l, i)); const ini = Number(l.cut_ini ?? 0); const fin = Math.min(D, Number(l.cut_fin ?? autoFin(l, i))); return `<div class="trim" data-dur="${D}"><div class="trimbar"><div class="trimsel" style="left:${ini / D * 100}%;right:${100 - fin / D * 100}%"></div></div><input type="range" class="tr-a" min="0" max="${D}" step="0.05" value="${ini}" data-tra="${l.id}"><input type="range" class="tr-b" min="0" max="${D}" step="0.05" value="${fin}" data-trb="${l.id}"></div><div class="row" style="align-items:center"><span class="note" id="tl-${l.id}">✂ Inicio ${ini.toFixed(2)} s · Fin ${fin.toFixed(2)} s · queda ${(fin - ini).toFixed(2)} s</span><button class="sec" data-vcut="${l.id}" style="height:30px">▶ Ver recortada</button></div>`; }
+function stripHTML(hechas) { const lin = hechas.map((l) => { const i = S.lineas.indexOf(l); const D = Number(l.esc_dur || durEsc(l, i)); const x = Number(l.cut_ini ?? 0), y = Math.min(D, Number(l.cut_fin ?? autoFin(l, i))); return { n: i + 1, d: Math.max(0.1, y - x) }; }); const tot = lin.reduce((n, z) => n + z.d, 0); return `<div class="strip">${lin.map((z) => `<div style="flex:${z.d}" title="Escena ${z.n}: ${z.d.toFixed(1)} s">${z.n}</div>`).join("")}</div><p class="note">Video final con tus cortes: ${tot.toFixed(1)} s</p><div class="row" style="align-items:center"><button class="sec" data-act="sonidos" ${S.busy.sonidos ? "disabled" : ""}>${S.busy.sonidos ? '<span class="spin"></span> Generando sonidos…' : (S.p.sonidos?.efectos?.some((x) => x.linea_id) ? "Rehacer sonidos" : "Generar sonidos (ambiente, microondas, taza, pasos…)") + " · ≈ $0.06"}</button><span class="note">${S.p.sonidos?.efectos?.some((x) => x.linea_id) ? "Ambiente + " + S.p.sonidos.efectos.length + " efectos listos: " + S.p.sonidos.efectos.map((x) => esc(x.prompt)).join(" · ") : "Todavía no hay efectos por escena"}</span></div>`; }
+document.addEventListener("input", (e) => {
+  const t = e.target; const id = t.dataset?.tra || t.dataset?.trb; if (!id) return;
+  const box = t.closest(".trim"); const a = box.querySelector(".tr-a"), b = box.querySelector(".tr-b");
+  let x = Number(a.value), y = Number(b.value);
+  if (y - x < 0.3) { if (t === a) { x = Math.max(0, y - 0.3); a.value = x; } else { y = x + 0.3; b.value = y; } }
+  const D = Number(box.dataset.dur); box.querySelector(".trimsel").style.cssText = `left:${x / D * 100}%;right:${100 - y / D * 100}%`;
+  const lab = document.getElementById("tl-" + id); if (lab) lab.textContent = `✂ Inicio ${x.toFixed(2)} s · Fin ${y.toFixed(2)} s · queda ${(y - x).toFixed(2)} s`;
+  const v = document.getElementById("ev-" + id); if (v) { v.pause(); v.currentTime = t === a ? x : y; }
+  const l = S.lineas.find((z) => z.id === id); if (l) { l.cut_ini = x; l.cut_fin = y; }
+  clearTimeout(window["__tr" + id]); window["__tr" + id] = setTimeout(async () => { await sb.from("lineas").update({ cut_ini: x, cut_fin: y }).eq("id", id); toast("Corte guardado"); }, 600);
+});
+function verCorte(id) { const l = S.lineas.find((z) => z.id === id); const v = document.getElementById("ev-" + id); if (!l || !v) return; const i = S.lineas.indexOf(l); const x = Number(l.cut_ini ?? 0), y = Number(l.cut_fin ?? autoFin(l, i)); v.currentTime = x; v.play(); const stop = () => { if (v.currentTime >= y) { v.pause(); v.removeEventListener("timeupdate", stop); } }; v.addEventListener("timeupdate", stop); }
 function escHechas() {
   const orden = S.reparto.map((r) => r.personaje_id);
   const ultL = S.lineas[S.lineas.length - 1];
-  return S.lineas.filter((l) => l.esc_path && S.urls[l.esc_path]).map((l) => { const a = Math.min(1.5, Number(l.pausa_seg || 0)); const habla = String(l.texto || "").trim(); return { url: S.urls[l.esc_path], text: habla, a, b: a + Number(l.voz_dur || 0) + 0.15, fin: habla && l !== ultL ? a + Number(l.voz_dur || 0) + 0.4 : Infinity, k: colorIdx(l.personaje_id) }; });
+  return S.lineas.filter((l) => l.esc_path && S.urls[l.esc_path]).map((l) => { const a = Math.min(1.5, Number(l.pausa_seg || 0)); const habla = String(l.texto || "").trim(); return { url: S.urls[l.esc_path], text: habla, a, b: a + Number(l.voz_dur || 0) + 0.15, lid: l.id, ini: Number(l.cut_ini ?? 0), fin: l.cut_fin != null ? Number(l.cut_fin) : (habla && l !== ultL ? a + Number(l.voz_dur || 0) + 0.4 : Infinity), k: colorIdx(l.personaje_id) }; });
 }
 let ESC = null;
 function pararEsc() { if (ESC) { ESC.stop = true; try { ESC.amb?.pause(); ESC.vid?.pause(); } catch (_) {} } }
@@ -363,13 +380,15 @@ async function reproducirEsc(grabar) {
   const st = { stop: false, vid }; ESC = st;
   const ambUrl = S.p.sonidos?.ambiente && S.urls[S.p.sonidos.ambiente];
   let amb = null;
-  if (ambUrl) { amb = new Audio(); amb.crossOrigin = "anonymous"; amb.src = ambUrl; amb.loop = true; amb.volume = 0.35; }
+  if (ambUrl) { amb = new Audio(); amb.crossOrigin = "anonymous"; amb.src = ambUrl; amb.loop = true; amb.volume = 0.5; }
   st.amb = amb;
   let ac = null, dest = null, cv = null, cx = null, rec = null, chunks = [], raf = 0, cue = null;
+  const sfx = (S.p.sonidos?.efectos || []).filter((x) => x.linea_id && S.urls[x.path]); const sfxEls = {};
+  const getSfx = (x) => { if (!sfxEls[x.path]) { const au = new Audio(); au.crossOrigin = "anonymous"; au.src = S.urls[x.path]; if (grabar) ac.createMediaElementSource(au).connect(dest); sfxEls[x.path] = au; } return sfxEls[x.path]; };
   if (grabar) {
     ac = new AudioContext(); dest = ac.createMediaStreamDestination();
     ac.createMediaElementSource(vid).connect(dest);
-    if (amb) { const gn = ac.createGain(); gn.gain.value = 0.35; ac.createMediaElementSource(amb).connect(gn).connect(dest); amb.volume = 1; }
+    if (amb) { const gn = ac.createGain(); gn.gain.value = 0.5; ac.createMediaElementSource(amb).connect(gn).connect(dest); amb.volume = 1; }
     await document.fonts.load('700 30px "Roboto Condensed"').catch(() => {});
   }
   const pinta = () => {
@@ -378,7 +397,7 @@ async function reproducirEsc(grabar) {
     if (sub && !grabar) { sub.textContent = on ? cue.text : ""; sub.style.color = on ? COLORES[cue.k] : ""; }
     if (grabar && cv && vid.videoWidth) {
       cx.drawImage(vid, 0, 0, cv.width, cv.height);
-      if (on) { const fs = Math.round(cv.height * 0.048); cx.font = `500 ${fs}px Arial, Helvetica, sans-serif`; cx.textAlign = "center"; cx.lineJoin = "round"; cx.shadowColor = "rgba(0,0,0,.9)"; cx.shadowBlur = 3; cx.shadowOffsetY = 1; cx.lineWidth = Math.max(2, fs / 9); cx.strokeStyle = "#000"; cx.fillStyle = COLORES[cue.k]; const ls = envolver(cx, cue.text, cv.width * 0.86); ls.forEach((ln, j) => { const y = cv.height * 0.9 - (ls.length - 1 - j) * fs * 1.2; cx.strokeText(ln, cv.width / 2, y); cx.fillText(ln, cv.width / 2, y); }); cx.shadowBlur = 0; cx.shadowOffsetY = 0; }
+      if (on) { const fs = Math.round(cv.height * 0.046); cx.font = `700 ${fs}px "Roboto Condensed", "Arial Narrow", Arial, sans-serif`; cx.textAlign = "center"; cx.lineJoin = "miter"; cx.miterLimit = 2; cx.shadowBlur = 0; cx.shadowOffsetY = 0; cx.lineWidth = Math.max(2, Math.round(fs / 6)); cx.strokeStyle = "#000"; const col = COLORES[cue.k]; const ls = envolver(cx, cue.text, cv.width * 0.86); ls.forEach((ln, j) => { const y = Math.round(cv.height * 0.9 - (ls.length - 1 - j) * fs * 1.15); const gr = cx.createLinearGradient(0, y - fs * 0.8, 0, y + fs * 0.1); gr.addColorStop(0, col); gr.addColorStop(1, oscurecer(col)); cx.fillStyle = gr; cx.strokeText(ln, cv.width / 2, y); cx.fillText(ln, cv.width / 2, y); }); }
     }
     raf = requestAnimationFrame(pinta);
   };
@@ -387,6 +406,7 @@ async function reproducirEsc(grabar) {
     if (st.stop) break;
     cue = e; vid.src = e.url;
     await new Promise((ok) => { vid.oncanplay = ok; vid.onerror = ok; vid.load(); });
+    if (e.ini > 0) { vid.currentTime = e.ini; await new Promise((ok) => { vid.onseeked = ok; setTimeout(ok, 1500); }); }
     if (grabar && !rec) {
       cv = document.createElement("canvas"); cv.width = vid.videoWidth || 752; cv.height = vid.videoHeight || 560; cx = cv.getContext("2d");
       const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
@@ -396,8 +416,10 @@ async function reproducirEsc(grabar) {
       rec.start(250);
     }
     if (amb && amb.paused) amb.play().catch(() => {});
+    const tms = sfx.filter((x) => x.linea_id === e.lid && x.t >= e.ini && x.t < e.fin).map((x) => setTimeout(() => { if (!st.stop) { const au = getSfx(x); au.currentTime = 0; au.play().catch(() => {}); } }, Math.max(0, x.t - e.ini) * 1000));
     await vid.play().catch(() => {});
     await new Promise((ok) => { const chk = setInterval(() => { if (st.stop || vid.ended || vid.currentTime >= e.fin) { clearInterval(chk); vid.pause(); ok(); } }, 100); });
+    tms.forEach(clearTimeout);
   }
   cancelAnimationFrame(raf); if (sub) sub.textContent = ""; if (amb) amb.pause();
   if (grabar && rec) {
@@ -575,6 +597,7 @@ document.addEventListener("click", async (e) => {
     else if (d.abrir) { await cargarProyecto(d.abrir); S.vista = S.p.estado === "listo" ? "video" : S.p.estado; render(); }
     else if (d.qf) { URL.revokeObjectURL(S.fotos[d.qf].url); S.fotos.splice(Number(d.qf), 1); render(); }
     else if (d.toggle) await toggle(d.toggle);
+    else if (d.vcut) verCorte(d.vcut);
     else if (d.escena) await ocupado("esc" + d.escena, async () => { const r = await api("escena", { proyecto_id: S.p.id, linea_id: d.escena, toma: $("#tsel-" + d.escena)?.value || undefined, ajuste: $("#aj-" + d.escena)?.value.trim() || undefined }); S.escPend = { ...(S.escPend || {}), [d.escena]: r.generacion_id }; toast("Escena en proceso: " + r.duracion_seg + " s, toma " + r.toma + ", $" + r.costo_estimado_usd); clearTimeout(vigilarEsc.t); vigilarEsc.t = setTimeout(vigilarEsc, 10000); });
     else if (d.retoma) await ocupado("maestra", async () => { await api("maestra", { proyecto_id: S.p.id, tomas: [0, 1, 2, 3, 4].map((i) => $("#tom" + i)?.value || "general"), solo: Number(d.retoma), ajuste: $("#ajMae")?.value.trim() || undefined }); await cargarProyecto(S.p.id); await cargarTodo(); });
     else if (d.hoja) { const aj = ""; await ocupado("hoja" + d.hoja, async () => { await api("hoja", { personaje_id: d.hoja, ajuste: aj.trim() || undefined }); await cargarTodo(); }); }
