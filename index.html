@@ -137,6 +137,10 @@ async function cargarProyecto(id) {
   const { data: li } = await sb.from("lineas").select("*").eq("proyecto_id", id).order("orden");
   S.p = p; S.reparto = rel ?? []; S.lineas = li ?? [];
   await urls([p.escenario_path, p.maestra_path, p.audio_path, p.video_path, p.referencia_path]);
+  const { data: pend } = await sb.from("generaciones").select("id").eq("proyecto_id", id).eq("tipo", "video").in("estado", ["en_cola", "procesando"]).limit(1);
+  const antes = S.generando;
+  S.generando = pend?.[0]?.id ?? null;
+  if (S.generando !== antes) { S.cola = null; vigilar(); }
 }
 const per = (id) => S.personajes.find((x) => x.id === id);
 const enReparto = (id) => S.reparto.some((r) => r.personaje_id === id);
@@ -326,7 +330,9 @@ const ACT = {
     S.fotos.forEach((f) => URL.revokeObjectURL(f.url)); S.fotos = [];
     ["nNombre", "nDesc"].forEach((id) => { const e = document.getElementById(id); if (e) e.value = ""; });
     await cargarTodo(); render(); toast("Personaje creado. Generando su hoja PS2…");
-    await api("hoja", { personaje_id: data.id }); await cargarTodo();
+    S.busy["hoja" + data.id] = true; render();
+    try { await api("hoja", { personaje_id: data.id }); } finally { S.busy["hoja" + data.id] = false; }
+    await cargarTodo();
     if (S.p && !enReparto(data.id)) await toggle(data.id);
   }),
   escuchar: () => ocupado("escuchar", async () => {
@@ -356,6 +362,7 @@ const ACT = {
   video: () => ocupado("video", async () => { const r = await api("video", { proyecto_id: S.p.id }); S.generando = r.generacion_id; vigilar(); }),
 };
 async function vigilar() {
+  clearTimeout(vigilar.t);
   if (!S.generando) return;
   try {
     const r = await api("estado", { generacion_id: S.generando });
@@ -363,7 +370,7 @@ async function vigilar() {
     if (r.estado === "error") { S.generando = null; toast("El video falló: " + (r.error || ""), 10000); render(); return; }
     S.cola = r.cola; render();
   } catch (e) { toast(e.message); }
-  setTimeout(vigilar, 10000);
+  vigilar.t = setTimeout(vigilar, 10000);
 }
 function leerLineas() {
   S.lineas = S.lineas.map((l, k) => ({ ...l, personaje_id: document.querySelector(`[data-lp="${k}"]`)?.value ?? l.personaje_id, emocion: document.querySelector(`[data-le="${k}"]`)?.value ?? l.emocion, texto: document.querySelector(`[data-lt="${k}"]`)?.value ?? l.texto, accion: document.querySelector(`[data-la="${k}"]`)?.value ?? l.accion, pausa_seg: Number(document.querySelector(`[data-lpau="${k}"]`)?.value ?? l.pausa_seg ?? 0) }));
