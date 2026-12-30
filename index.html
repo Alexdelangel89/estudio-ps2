@@ -46,7 +46,7 @@ main{flex:999 1 560px;padding:30px 36px;display:flex;flex-direction:column;gap:2
 .pcard.on{border-color:var(--cy)}
 .pcard .img{height:200px;background:#000 center/cover no-repeat;position:relative}
 .pcard .body{padding:12px;display:flex;flex-direction:column;gap:8px}
-video::cue{background:transparent;font-family:"Roboto Condensed","Arial Narrow",Arial,sans-serif;font-weight:700;text-shadow:0 0 3px #000,0 0 3px #000,0 0 3px #000}video::cue(.k0){color:#ffffff}video::cue(.k1){color:#ffd84d}video::cue(.k2){color:#6fd3ff}video::cue(.k3){color:#ff8a8a}video::cue(.k4){color:#9cff8a}.media{width:100%;border-radius:12px;display:block;background:#000;cursor:zoom-in}.pcard .img{cursor:zoom-in}
+video::cue{background:transparent;font-family:Arial,Helvetica,sans-serif;font-weight:500;text-shadow:0 0 3px #000,0 0 3px #000,0 0 3px #000}video::cue(.k0){color:#ffffff}video::cue(.k1){color:#ffd84d}video::cue(.k2){color:#6fd3ff}video::cue(.k3){color:#ff8a8a}video::cue(.k4){color:#9cff8a}.media{width:100%;border-radius:12px;display:block;background:#000;cursor:zoom-in}.pcard .img{cursor:zoom-in}
 .pick{padding:0;height:auto;border:3px solid var(--line);overflow:hidden;background:#000}
 .pick.on{border-color:var(--cy)}
 .line .a{grid-column:1/-1}.line{display:grid;grid-template-columns:130px 140px minmax(0,1fr) 70px 40px;gap:8px;align-items:center;padding:6px;border-radius:10px;background:var(--side)}
@@ -60,7 +60,7 @@ video::cue{background:transparent;font-family:"Roboto Condensed","Arial Narrow",
 .login{max-width:420px;margin:12vh auto;padding:28px}
 .toast{position:fixed;right:18px;bottom:18px;max-width:420px;z-index:9;padding:12px 16px;border-radius:12px;background:#1A2148;border:1px solid var(--line2)}
 @media(max-width:700px){main{padding:20px 16px}.line{grid-template-columns:1fr 1fr}.line .t{grid-column:1/-1}}
-.subE{position:absolute;left:4%;right:4%;bottom:7%;text-align:center;font-family:"Roboto Condensed","Arial Narrow",Arial,sans-serif;font-weight:700;font-size:clamp(14px,3.2vw,26px);line-height:1.2;color:#fff;-webkit-text-stroke:1px #000;text-shadow:0 2px 6px rgba(0,0,0,.95),0 0 2px #000;pointer-events:none}
+.subE{position:absolute;left:4%;right:4%;bottom:7%;text-align:center;font-family:Arial,Helvetica,sans-serif;font-weight:500;font-size:clamp(13px,2.9vw,24px);line-height:1.2;color:#fff;text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 2px 3px rgba(0,0,0,.8);pointer-events:none}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@700&display=swap">
 </head>
@@ -376,7 +376,7 @@ async function reproducirEsc(grabar) {
     if (sub && !grabar) { sub.textContent = on ? cue.text : ""; sub.style.color = on ? COLORES[cue.k] : ""; }
     if (grabar && cv && vid.videoWidth) {
       cx.drawImage(vid, 0, 0, cv.width, cv.height);
-      if (on) { const fs = Math.round(cv.height * 0.055); cx.font = `700 ${fs}px "Roboto Condensed", "Arial Narrow", Arial, sans-serif`; cx.textAlign = "center"; cx.lineJoin = "round"; cx.shadowColor = "rgba(0,0,0,.9)"; cx.shadowBlur = Math.round(fs / 3); cx.shadowOffsetY = 2; cx.lineWidth = Math.max(2, fs / 8); cx.strokeStyle = "#000"; cx.fillStyle = COLORES[cue.k]; const ls = envolver(cx, cue.text, cv.width * 0.86); ls.forEach((ln, j) => { const y = cv.height * 0.9 - (ls.length - 1 - j) * fs * 1.2; cx.strokeText(ln, cv.width / 2, y); cx.fillText(ln, cv.width / 2, y); }); cx.shadowBlur = 0; cx.shadowOffsetY = 0; }
+      if (on) { const fs = Math.round(cv.height * 0.048); cx.font = `500 ${fs}px Arial, Helvetica, sans-serif`; cx.textAlign = "center"; cx.lineJoin = "round"; cx.shadowColor = "rgba(0,0,0,.9)"; cx.shadowBlur = 3; cx.shadowOffsetY = 1; cx.lineWidth = Math.max(2, fs / 9); cx.strokeStyle = "#000"; cx.fillStyle = COLORES[cue.k]; const ls = envolver(cx, cue.text, cv.width * 0.86); ls.forEach((ln, j) => { const y = cv.height * 0.9 - (ls.length - 1 - j) * fs * 1.2; cx.strokeText(ln, cv.width / 2, y); cx.fillText(ln, cv.width / 2, y); }); cx.shadowBlur = 0; cx.shadowOffsetY = 0; }
     }
     raf = requestAnimationFrame(pinta);
   };
@@ -493,7 +493,7 @@ const ACT = {
     await document.fonts.load('700 30px "Roboto Condensed"').catch(() => {});
     const dibuja = () => {
       ctx.drawImage(v, 0, 0, W, H); const t = v.currentTime; const c = cues.find((x) => t >= x.a && t <= x.b + 0.15);
-      if (c) { const fs = Math.round(H * 0.06); ctx.font = `700 ${fs}px "Roboto Condensed", "Arial Narrow", Arial, sans-serif`; ctx.shadowColor = "rgba(0,0,0,.9)"; ctx.shadowBlur = Math.round(fs / 3); ctx.shadowOffsetY = 2; ctx.textAlign = "center"; ctx.lineJoin = "round"; ctx.lineWidth = Math.max(2, fs / 8); ctx.strokeStyle = "#000"; ctx.fillStyle = COLORES[c.k]; const ls = envolver(ctx, c.text, W * 0.86); ls.forEach((ln, i) => { const y = H * 0.92 - (ls.length - 1 - i) * fs * 1.2; ctx.strokeText(ln, W / 2, y); ctx.fillText(ln, W / 2, y); }); }
+      if (c) { const fs = Math.round(H * 0.06); ctx.font = `500 ${fs}px Arial, Helvetica, sans-serif`; ctx.shadowColor = "rgba(0,0,0,.9)"; ctx.shadowBlur = Math.round(fs / 3); ctx.shadowOffsetY = 2; ctx.textAlign = "center"; ctx.lineJoin = "round"; ctx.lineWidth = Math.max(2, fs / 8); ctx.strokeStyle = "#000"; ctx.fillStyle = COLORES[c.k]; const ls = envolver(ctx, c.text, W * 0.86); ls.forEach((ln, i) => { const y = H * 0.92 - (ls.length - 1 - i) * fs * 1.2; ctx.strokeText(ln, W / 2, y); ctx.fillText(ln, W / 2, y); }); }
       if (!v.ended) requestAnimationFrame(dibuja);
     };
     await v.play(); v.pause(); v.currentTime = 0; await new Promise((r) => v.addEventListener("seeked", r, { once: true }));
