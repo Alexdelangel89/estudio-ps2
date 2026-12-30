@@ -145,7 +145,7 @@ async function cargarProyecto(id) {
   const { data: rel } = await sb.from("proyecto_personajes").select("*").eq("proyecto_id", id).order("orden");
   const { data: li } = await sb.from("lineas").select("*").eq("proyecto_id", id).order("orden");
   S.p = p; S.reparto = rel ?? []; S.lineas = li ?? [];
-  await urls([p.escenario_path, p.maestra_path, p.audio_path, p.video_path, p.referencia_path]);
+  await urls([p.escenario_path, p.maestra_path, p.audio_path, p.video_path, p.referencia_path, ...(p.sonidos ? [p.sonidos.ambiente, ...(p.sonidos.efectos || []).map((e) => e.path)] : [])]);
   const { data: pend } = await sb.from("generaciones").select("id").eq("proyecto_id", id).eq("tipo", "video").in("estado", ["en_cola", "procesando"]).limit(1);
   const antes = S.generando;
   S.generando = pend?.[0]?.id ?? null;
@@ -277,7 +277,7 @@ function vEscenario() {
     <p class="note">Ya viene llenado con lo de tu guion; solo cámbialo si quieres. Genera 1 (unos $0.08) y, si no te gusta, otra. Los ángulos (las 3 tomas) se crean solos en el siguiente paso a partir de este escenario.</p>
   </section>
   <section class="card" style="flex:2 1 460px"><h2>Elige uno</h2>
-    <div class="grid">${[...new Set([...(S.versiones || []).map((v) => v.path), S.p.escenario_path].filter(Boolean))].map((x) => `<button class="pick ${x === S.p.escenario_path ? "on" : ""}" data-esc="${esc(x)}"><img class="media" src="${S.urls[x] || ""}" alt="Escenario"></button>`).join("") || '<p class="note">Aquí aparecen las versiones.</p>'}</div>
+    <div class="grid">${[...new Set([...(S.versiones || []).map((v) => v.path), S.p.escenario_path].filter(Boolean))].map((x) => `<div><button class="pick ${x === S.p.escenario_path ? "on" : ""}" data-esc="${esc(x)}"><img class="media" src="${S.urls[x] || ""}" alt="Escenario"></button><button data-ver="${S.urls[x] || ""}" style="height:34px;margin-top:6px;width:100%">🔍 Ver en grande</button></div>`).join("") || '<p class="note">Aquí aparecen las versiones.</p>'}</div>
   </section></div>`;
 }
 function vMaestra() {
@@ -305,7 +305,13 @@ function vVideo() {
   return `${encabezado(6, "Tu cutscene", "Seedance 2.5 Flash a 480p anima la imagen maestra con tus voces.", null)}
   <section class="card">
     ${S.urls[S.p.video_path] ? `<video class="media" id="vid" controls crossorigin="anonymous" src="${S.urls[S.p.video_path]}">${subsData().length ? `<track default kind="subtitles" srclang="es" label="Subtítulos" src="${vttURL()}">` : ""}</video>
-      <div class="row"><a href="${S.urls[S.p.video_path]}" download="${esc(S.p.titulo)}.mp4" target="_blank" rel="noopener"><button>Descargar sin subtítulos</button></a>${subsData().length ? `<button class="pri" data-act="quemar" ${S.busy.quemar ? "disabled" : ""}>${S.busy.quemar ? '<span class="spin"></span> Grabando con subtítulos…' : "Descargar con subtítulos"}</button>` : `<span class="note">Regenera las voces para tener subtítulos.</span>`}</div>`
+      <div class="row"><a href="${S.urls[S.p.video_path]}" download="${esc(S.p.titulo)}.mp4" target="_blank" rel="noopener"><button>Descargar video original</button></a></div>
+      <section class="card" style="margin-top:12px"><h2>Sonidos (ambiente y efectos)</h2>
+        ${S.p.sonidos ? `<p class="note">Ambiente: ${esc(S.p.sonidos.ambiente_prompt || "")}</p>${(S.p.sonidos.efectos || []).map((e) => `<div class="note">${Number(e.t).toFixed(1)} s · ${esc(e.prompt)}</div>`).join("")}` : `<p class="note">Todavía no hay sonidos. Se generan con ElevenLabs y se mezclan en el segundo exacto al descargar el video final.</p>`}
+        <div class="row"><button class="sec" data-act="sonidos" ${S.busy.sonidos ? "disabled" : ""}>${S.busy.sonidos ? '<span class="spin"></span> Generando sonidos…' : (S.p.sonidos ? "Rehacer sonidos" : "Generar sonidos") + " (≈ $0.06)"}</button></div>
+      </section>
+      <div class="row" style="margin-top:12px"><label style="display:flex;flex-direction:row;align-items:center;gap:8px;margin:0"><input type="checkbox" id="conSubs" checked style="width:auto"> Con subtítulos</label>
+        <button class="pri" data-act="quemar" ${S.busy.quemar ? "disabled" : ""}>${S.busy.quemar ? '<span class="spin"></span> Grabando video final…' : "Descargar video final (sonidos + subtítulos)"}</button></div>`
       : S.generando ? `<p><span class="spin"></span> Renderizando… ${S.cola != null ? "lugar en la fila: " + esc(S.cola) : ""} (suele tardar 1–4 min; puedes dejar esta pantalla abierta)</p>` : '<p class="note">Todavía no hay video.</p>'}
     <div class="row"><button class="sec" data-act="video" ${S.generando || S.busy.video ? "disabled" : ""}>${S.p.video_path ? "Regenerar video" : "Generar video"} (≈ $${costo})</button>
     <span class="note">Usa: hojas de ${S.reparto.map((r) => esc(per(r.personaje_id)?.nombre)).join(" y ")}, la imagen maestra y el audio de voces.</span></div>
@@ -366,6 +372,7 @@ const ACT = {
     const t = $("#gTal").value.trim(); if (!t) throw new Error("Pega tu guion");
     await api("guion", { proyecto_id: S.p.id, guion_texto: t }); await cargarProyecto(S.p.id);
   }),
+  sonidos: () => ocupado("sonidos", async () => { await api("sonidos", { proyecto_id: S.p.id }); await cargarProyecto(S.p.id); await cargarTodo(); toast("Sonidos listos"); }),
   guardarReglas: () => ocupado("reglas", async () => {
     const r = $("#reglas").value.trim(); const { error } = await sb.from("ajustes").upsert({ owner: S.user.id, reglas: r, updated_at: new Date().toISOString() }); if (error) throw new Error(error.message); S.reglas = r; toast("Reglas guardadas");
   }),
@@ -373,7 +380,7 @@ const ACT = {
     const v = document.createElement("video"); v.crossOrigin = "anonymous"; v.src = S.urls[S.p.video_path]; v.playsInline = true; v.preload = "auto";
     await new Promise((r, j) => { v.addEventListener("loadeddata", r, { once: true }); v.addEventListener("error", () => j(new Error("No se pudo cargar el video")), { once: true }); });
     const W = v.videoWidth, H = v.videoHeight; const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const ctx = cv.getContext("2d");
-    const cues = subsData(); const stream = cv.captureStream(30);
+    const cues = $("#conSubs")?.checked === false ? [] : subsData(); const stream = cv.captureStream(30);
     const mime = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"].find((m) => MediaRecorder.isTypeSupported(m));
     const dibuja = () => {
       ctx.drawImage(v, 0, 0, W, H); const t = v.currentTime; const c = cues.find((x) => t >= x.a && t <= x.b + 0.15);
@@ -381,9 +388,14 @@ const ACT = {
       if (!v.ended) requestAnimationFrame(dibuja);
     };
     await v.play(); v.pause(); v.currentTime = 0; await new Promise((r) => v.addEventListener("seeked", r, { once: true }));
-    v.captureStream().getAudioTracks().forEach((t) => stream.addTrack(t));
+    const ac = new AudioContext(); const dest = ac.createMediaStreamDestination(); const srcV = ac.createMediaElementSource(v); srcV.connect(dest); srcV.connect(ac.destination);
+    const son = S.p.sonidos; const cargar = async (p) => ac.decodeAudioData(await (await fetch(S.urls[p])).arrayBuffer());
+    const amb = son?.ambiente && S.urls[son.ambiente] ? await cargar(son.ambiente) : null;
+    const efs = []; for (const e of son?.efectos || []) { if (S.urls[e.path]) efs.push({ t: Number(e.t) || 0, b: await cargar(e.path) }); }
+    dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+    const sonar = () => { const t0 = ac.currentTime; if (amb) { const x = ac.createBufferSource(); x.buffer = amb; x.loop = true; const g = ac.createGain(); g.gain.value = 0.35; x.connect(g); g.connect(dest); g.connect(ac.destination); x.start(t0); x.stop(t0 + v.duration + 0.2); } for (const e of efs) { const x = ac.createBufferSource(); x.buffer = e.b; const g = ac.createGain(); g.gain.value = 0.9; x.connect(g); g.connect(dest); g.connect(ac.destination); x.start(t0 + e.t); } };
     const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5000000 }); const parts = []; rec.ondataavailable = (e) => e.data.size && parts.push(e.data); const fin = new Promise((r) => (rec.onstop = r));
-    rec.start(); await v.play(); dibuja(); await new Promise((r) => (v.onended = r)); rec.stop(); await fin;
+    rec.start(); await ac.resume(); sonar(); await v.play(); dibuja(); await new Promise((r) => (v.onended = r)); rec.stop(); await fin;
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(parts, { type: mime })); a.download = `${S.p.titulo || "video"} subtitulado.${mime.includes("mp4") ? "mp4" : "webm"}`; document.body.appendChild(a); a.click(); a.remove(); toast("Listo, se descargó con subtítulos");
   }),
   agregarLinea() { leerLineas(); S.lineas.push({ personaje_id: S.reparto[0]?.personaje_id, emocion: "", texto: "" }); render(); },
@@ -435,9 +447,10 @@ async function toggle(id) {
 
 document.addEventListener("click", async (e) => {
   const lb = document.getElementById("lb"); if (lb && e.target.closest("#lb")) { lb.remove(); return; }
-  const im = e.target.closest("img.media, .pcard .img");
-  if (im && !e.target.closest("button")) {
-    const src = im.tagName === "IMG" ? im.src : (getComputedStyle(im).backgroundImage.match(/url\("?(.*?)"?\)/) || [])[1];
+  const ver = e.target.closest("[data-ver]");
+  const im = ver || e.target.closest("img.media, .pcard .img");
+  if (im && (ver || !e.target.closest("button"))) {
+    const src = ver ? ver.dataset.ver : im.tagName === "IMG" ? im.src : (getComputedStyle(im).backgroundImage.match(/url\("?(.*?)"?\)/) || [])[1];
     if (src) { const d = document.createElement("div"); d.id = "lb"; d.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:9999;display:flex;align-items:center;justify-content:center;cursor:zoom-out;padding:20px"; d.innerHTML = `<img src="${src}" style="max-width:100%;max-height:100%;object-fit:contain"><span style="position:absolute;top:14px;right:20px;color:#fff;font-size:14px">Clic para cerrar · abre en pestaña nueva para zoom</span>`; d.querySelector("img").addEventListener("click", (ev) => { ev.stopPropagation(); window.open(src, "_blank"); }); document.body.appendChild(d); return; }
   }
   const b = e.target.closest("button,[data-go]"); if (!b) return;
