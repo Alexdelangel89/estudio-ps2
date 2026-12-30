@@ -251,6 +251,7 @@ function vGuion() {
   </section></div>
   <section class="card"><div class="row" style="justify-content:space-between"><h2>${esc(S.p.titulo)}</h2>
     <span class="${dur > 30 ? "warn" : "note"}" style="padding:4px 10px">Duración estimada: ${dur} s ${dur > 30 ? "(recorta, máximo 30 s)" : ""}</span></div>
+    <div class="line note" style="background:none;padding:0 6px"><span>Quién habla</span><span>Emoción</span><span>Lo que dice (la duración la pone la voz sola)</span><span title="Segundos de silencio ANTES de esta línea">Silencio antes (s)</span><span></span></div>
     ${S.lineas.map((l, k) => `<div class="line">
       <select data-lp="${k}" aria-label="Quién habla">${S.reparto.map((r) => `<option value="${r.personaje_id}" ${r.personaje_id === l.personaje_id ? "selected" : ""}>${esc(per(r.personaje_id)?.nombre)}</option>`).join("")}</select>
       <select data-le="${k}" aria-label="Emoción"><option value="">sin emoción</option>${EMOS.map((e) => `<option ${e === l.emocion ? "selected" : ""}>${e}</option>`).join("")}</select>
