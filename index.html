@@ -46,7 +46,7 @@ main{flex:999 1 560px;padding:30px 36px;display:flex;flex-direction:column;gap:2
 .pcard.on{border-color:var(--cy)}
 .pcard .img{height:200px;background:#000 center/cover no-repeat;position:relative}
 .pcard .body{padding:12px;display:flex;flex-direction:column;gap:8px}
-video::cue{background:transparent;font-family:Arial,Helvetica,sans-serif;font-weight:500;text-shadow:0 0 3px #000,0 0 3px #000,0 0 3px #000}video::cue(.k0){color:#ffffff}video::cue(.k1){color:#ffd84d}video::cue(.k2){color:#6fd3ff}video::cue(.k3){color:#ff8a8a}video::cue(.k4){color:#9cff8a}.media{width:100%;border-radius:12px;display:block;background:#000;cursor:zoom-in}.pcard .img{cursor:zoom-in}
+video::cue{background:transparent;font-family:Arial,Helvetica,sans-serif;font-weight:500;text-shadow:0 0 3px #000,0 0 3px #000,0 0 3px #000}video::cue(.k0){color:#ffd84d}video::cue(.k1){color:#6fd3ff}video::cue(.k2){color:#ffffff}video::cue(.k3){color:#9cff8a}video::cue(.k4){color:#ff9ecf}video::cue(.k5){color:#ffa94d}video::cue(.k6){color:#c9a7ff}.media{width:100%;border-radius:12px;display:block;background:#000;cursor:zoom-in}.pcard .img{cursor:zoom-in}
 .pick{padding:0;height:auto;border:3px solid var(--line);overflow:hidden;background:#000}
 .pick.on{border-color:var(--cy)}
 .line .a{grid-column:1/-1}.line{display:grid;grid-template-columns:130px 140px minmax(0,1fr) 70px 40px;gap:8px;align-items:center;padding:6px;border-radius:10px;background:var(--side)}
@@ -84,8 +84,9 @@ const REGLAS_BASE = `- Mi protagonista es Alex Jack: estoico, con dinero, seguro
 - Fórmula: alguien lo humilla o le presume, él aguanta serio, algo voltea la situación y él remata en 2 a 5 palabras.
 - Máximo 3 personajes por video: Alex Jack, el que presume y uno que entra con una sola línea.
 - Subtítulos: nunca muestran el nombre del personaje; cada personaje tiene su propio color.`;
-const COLORES = ["#ffffff", "#ffd84d", "#6fd3ff", "#ff8a8a", "#9cff8a"];
-function subsData() { const orden = S.reparto.map((r) => r.personaje_id); return (S.lineas || []).filter((l) => l.t_fin != null && l.t_ini != null).map((l) => ({ a: Number(l.t_ini), b: Number(l.t_fin), text: l.texto, k: Math.max(0, orden.indexOf(l.personaje_id)) % COLORES.length })); }
+const COLORES = ["#ffd84d", "#6fd3ff", "#ffffff", "#9cff8a", "#ff9ecf", "#ffa94d", "#c9a7ff"];
+function colorIdx(pid) { const usados = {}; const lista = S.reparto.map((r) => r.personaje_id); if (!lista.includes(pid)) lista.push(pid); for (const id of lista) { const nm = per(id)?.nombre || ""; let k; if (/alex jack/i.test(nm)) k = 0; else { let h = 0; for (const ch of (nm || id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; k = 1 + (h % (COLORES.length - 1)); let n = 0; while (Object.values(usados).includes(k) && n++ < COLORES.length) k = 1 + (k % (COLORES.length - 1)); } usados[id] = k; } return usados[pid]; }
+function subsData() { const orden = S.reparto.map((r) => r.personaje_id); return (S.lineas || []).filter((l) => l.t_fin != null && l.t_ini != null).map((l) => ({ a: Number(l.t_ini), b: Number(l.t_fin), text: l.texto, k: colorIdx(l.personaje_id) })); }
 function vttURL() { const c = subsData(); if (!c.length) return ""; const f = (n) => new Date(n * 1000).toISOString().substr(11, 12); const body = "WEBVTT\n\n" + c.map((x, i) => `${i + 1}\n${f(x.a)} --> ${f(x.b)}\n<c.k${x.k}>${x.text}</c>`).join("\n\n"); return URL.createObjectURL(new Blob([body], { type: "text/vtt" })); }
 const VP = { ac: null, bufs: {}, srcs: [] };
 function pararSonidos() { VP.srcs.forEach((x) => { try { x.stop(); } catch (e) {} }); VP.srcs = []; }
@@ -348,7 +349,7 @@ function vVideo() {
 function escHechas() {
   const orden = S.reparto.map((r) => r.personaje_id);
   const ultL = S.lineas[S.lineas.length - 1];
-  return S.lineas.filter((l) => l.esc_path && S.urls[l.esc_path]).map((l) => { const a = Math.min(1.5, Number(l.pausa_seg || 0)); const habla = String(l.texto || "").trim(); return { url: S.urls[l.esc_path], text: habla, a, b: a + Number(l.voz_dur || 0) + 0.15, fin: habla && l !== ultL ? a + Number(l.voz_dur || 0) + 0.4 : Infinity, k: Math.max(0, orden.indexOf(l.personaje_id)) % COLORES.length }; });
+  return S.lineas.filter((l) => l.esc_path && S.urls[l.esc_path]).map((l) => { const a = Math.min(1.5, Number(l.pausa_seg || 0)); const habla = String(l.texto || "").trim(); return { url: S.urls[l.esc_path], text: habla, a, b: a + Number(l.voz_dur || 0) + 0.15, fin: habla && l !== ultL ? a + Number(l.voz_dur || 0) + 0.4 : Infinity, k: colorIdx(l.personaje_id) }; });
 }
 let ESC = null;
 function pararEsc() { if (ESC) { ESC.stop = true; try { ESC.amb?.pause(); ESC.vid?.pause(); } catch (_) {} } }
