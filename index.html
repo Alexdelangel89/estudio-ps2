@@ -437,6 +437,8 @@ async function vigilar() {
   vigilar.t = setTimeout(vigilar, 10000);
 }
 function leerLineas() {
+  const nDom = document.querySelectorAll("[data-lt]").length;
+  if (nDom > S.lineas.length) for (let k = S.lineas.length; k < nDom; k++) S.lineas.push({ personaje_id: S.reparto[0]?.personaje_id, emocion: "", texto: "", accion: "", pausa_seg: 0 });
   S.lineas = S.lineas.map((l, k) => ({ ...l, personaje_id: document.querySelector(`[data-lp="${k}"]`)?.value ?? l.personaje_id, emocion: document.querySelector(`[data-le="${k}"]`)?.value ?? l.emocion, texto: document.querySelector(`[data-lt="${k}"]`)?.value ?? l.texto, accion: document.querySelector(`[data-la="${k}"]`)?.value ?? l.accion, pausa_seg: Number(document.querySelector(`[data-lpau="${k}"]`)?.value ?? l.pausa_seg ?? 0) }));
 }
 function guardarLineas() { leerLineas(); const snap = S.lineas.map((l) => ({ ...l })); window.__gl = (window.__gl || Promise.resolve()).catch(() => {}).then(() => guardarLineas0(snap)); return window.__gl; }
@@ -447,7 +449,7 @@ async function guardarLineas0(snap) {
   await sb.from("lineas").delete().eq("proyecto_id", S.p.id);
   if (filas.length) { const { error } = await sb.from("lineas").insert(filas); if (error) throw new Error(error.message); }
   await sb.from("proyectos").update({ audio_path: null, updated_at: new Date().toISOString() }).eq("id", S.p.id);
-  await cargarProyecto(S.p.id); toast("Guion guardado");
+  const keepL = S.lineas; await cargarProyecto(S.p.id); toast("Guion guardado"); S.lineas = keepL;
 }
 async function toggle(id) {
   if (enReparto(id)) {
