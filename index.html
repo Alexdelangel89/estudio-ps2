@@ -102,7 +102,7 @@ async function api(accion, body = {}) {
   const r = await fetch(`${SB_URL}/functions/v1/estudio`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token}`, apikey: SB_KEY },
-    body: JSON.stringify({ accion, ...body }),
+    body: JSON.stringify({ ...body, accion }),
   });
   const j = await r.json().catch(() => ({ error: `Error ${r.status}` }));
   if (!r.ok || j.error) throw new Error(j.error || `Error ${r.status}`);
@@ -390,7 +390,7 @@ const ACT = {
   escenario: () => ocupado("esc", async () => {
     const lugar = $("#eLugar").value.trim(); if (!lugar) throw new Error("Describe el lugar");
     let referencia_path = S.p.referencia_path; const f = S.ref; if (f) referencia_path = await subir(f, "referencias");
-    const r = await api("escenario", { proyecto_id: S.p.id, lugar, accion: $("#eAccion").value.trim() || undefined, luz: $("#eLuz").value, versiones: Number($("#eN").value), referencia_path });
+    const r = await api("escenario", { proyecto_id: S.p.id, lugar, que_pasa: $("#eAccion").value.trim() || undefined, luz: $("#eLuz").value, versiones: Number($("#eN").value), referencia_path });
     S.versiones = r.versiones; r.versiones.forEach((v) => (S.urls[v.path] = v.url)); await cargarProyecto(S.p.id);
   }),
   maestra: () => ocupado("maestra", async () => { const r = await api("maestra", { proyecto_id: S.p.id, tomas: [0, 1, 2].map((i) => $("#tom" + i)?.value || "general") }); S.urls[r.maestra_path] = r.url; await cargarProyecto(S.p.id); await cargarTodo(); }),
