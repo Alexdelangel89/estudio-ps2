@@ -46,7 +46,7 @@ main{flex:999 1 560px;padding:30px 36px;display:flex;flex-direction:column;gap:2
 .pcard.on{border-color:var(--cy)}
 .pcard .img{height:200px;background:#000 center/cover no-repeat;position:relative}
 .pcard .body{padding:12px;display:flex;flex-direction:column;gap:8px}
-.media{width:100%;border-radius:12px;display:block;background:#000;cursor:zoom-in}.pcard .img{cursor:zoom-in}
+video::cue{background:transparent;font-weight:700;text-shadow:0 0 3px #000,0 0 3px #000,0 0 3px #000}video::cue(.k0){color:#ffffff}video::cue(.k1){color:#ffd84d}video::cue(.k2){color:#6fd3ff}video::cue(.k3){color:#ff8a8a}video::cue(.k4){color:#9cff8a}.media{width:100%;border-radius:12px;display:block;background:#000;cursor:zoom-in}.pcard .img{cursor:zoom-in}
 .pick{padding:0;height:auto;border:3px solid var(--line);overflow:hidden;background:#000}
 .pick.on{border-color:var(--cy)}
 .line .a{grid-column:1/-1}.line{display:grid;grid-template-columns:130px 140px minmax(0,1fr) 70px 40px;gap:8px;align-items:center;padding:6px;border-radius:10px;background:var(--side)}
@@ -78,6 +78,14 @@ const VOCES = VCAT.map((v) => v[0]);
 const GENERO = Object.fromEntries(VCAT.map((v) => [v[0], v[2]]));
 const DESC = Object.fromEntries(VCAT.map((v) => [v[0], v[4]]));
 const GRUPOS = [...new Set(VCAT.map((v) => v[3]))];
+const REGLAS_BASE = `- Mi protagonista es Alex Jack: estoico, con dinero, seguro, sarcástico pero muy elegante. No pelea, no critica, no se defiende ni se valida; demuestra con hechos. Habla poco y remata corto.
+- Fórmula: alguien lo humilla o le presume, él aguanta serio, algo voltea la situación y él remata en 2 a 5 palabras.
+- Máximo 3 personajes por video: Alex Jack, el que presume y uno que entra con una sola línea.
+- Subtítulos: nunca muestran el nombre del personaje; cada personaje tiene su propio color.`;
+const COLORES = ["#ffffff", "#ffd84d", "#6fd3ff", "#ff8a8a", "#9cff8a"];
+function subsData() { const orden = S.reparto.map((r) => r.personaje_id); return (S.lineas || []).filter((l) => l.t_fin != null && l.t_ini != null).map((l) => ({ a: Number(l.t_ini), b: Number(l.t_fin), text: l.texto, k: Math.max(0, orden.indexOf(l.personaje_id)) % COLORES.length })); }
+function vttURL() { const c = subsData(); if (!c.length) return ""; const f = (n) => new Date(n * 1000).toISOString().substr(11, 12); const body = "WEBVTT\n\n" + c.map((x, i) => `${i + 1}\n${f(x.a)} --> ${f(x.b)}\n<c.k${x.k}>${x.text}</c>`).join("\n\n"); return URL.createObjectURL(new Blob([body], { type: "text/vtt" })); }
+function envolver(ctx, t, max) { const out = []; let cur = ""; for (const w of t.split(" ")) { const p = cur ? cur + " " + w : w; if (ctx.measureText(p).width > max && cur) { out.push(cur); cur = w; } else cur = p; } if (cur) out.push(cur); return out; }
 const EMOS = ["serious","calm","sarcastic","bored","annoyed","angry","surprised","hesitant","thoughtful","excited","laughing","whispering","sighs","sad"];
 const LUCES = ["Fluorescente de techo","Atardecer cálido","Noche con luz azul","Neón","Luz de día"];
 const PASOS = [["personajes","Personajes"],["guion","Guion"],["escenario","Escenario"],["maestra","Imagen maestra"],["voces","Voces"],["video","Video final"]];
@@ -127,6 +135,7 @@ async function cargarTodo() {
     sb.from("personajes").select("*").order("created_at"),
     sb.from("generaciones").select("costo_estimado_usd"),
   ]);
+  const { data: aj } = await sb.from("ajustes").select("reglas").maybeSingle(); S.reglas = aj?.reglas ?? REGLAS_BASE;
   S.proyectos = pr ?? []; S.personajes = pe ?? [];
   S.gasto = (g ?? []).reduce((n, x) => n + Number(x.costo_estimado_usd || 0), 0);
   await urls([...S.personajes.flatMap((x) => [x.foto_path, x.hoja_path]), ...S.proyectos.map((x) => x.maestra_path || x.escenario_path)]);
@@ -166,6 +175,11 @@ function vInicio() {
       return `<button class="pcard" data-abrir="${p.id}"><div class="img" style="${img ? `background-image:url('${img}')` : ""}"></div>
       <div class="body"><b>${esc(p.titulo)}</b><span class="note">${p.estado === "listo" ? "Listo" : "En paso: " + esc((PASOS.find(([k]) => k === p.estado) || [, ""])[1])}</span></div></button>`; }).join("")}</div>`
       : `<p class="note">Aún no tienes videos. Empieza con “Nuevo video”.</p>`}
+  </section>
+  <section class="card"><h2>Reglas del estudio</h2>
+    <p class="note">La herramienta las recuerda siempre y las usa al proponer ideas y escribir guiones. Agrega aquí lo que le vayas pidiendo.</p>
+    <textarea id="reglas" rows="7">${esc(S.reglas || "")}</textarea>
+    <div class="row"><button class="sec" data-act="guardarReglas" ${S.busy.reglas ? "disabled" : ""}>Guardar reglas</button></div>
   </section>
   <section class="card"><h2>Tu reparto</h2>
     ${S.personajes.length ? `<div class="row">${S.personajes.map((x) => `<span class="chip">${esc(x.nombre)} · ${lock} ${esc(x.voz_nombre)}</span>`).join("")}</div>` : `<p class="note">Todavía no creas personajes.</p>`}
@@ -255,11 +269,11 @@ function vEscenario() {
     ${S.ref ? `<p class="note">Foto elegida: ${esc(S.ref.name)}</p>` : ""}
     ${S.urls[S.p.referencia_path] ? `<img class="media" src="${S.urls[S.p.referencia_path]}" alt="Referencia">` : ""}
     <label>¿Qué lugar es?<input id="eLugar" value="${esc(S.p.escenario_desc || "")}" placeholder="Ej. un pasillo de escuela con casilleros verdes"></label>
-    <label>¿Qué pasa ahí?<input id="eAccion" placeholder="Ej. un chico le habla a una chica"></label>
+    <label>¿Qué pasa ahí?<input id="eAccion" value="${esc(S.reparto.map((r) => per(r.personaje_id)?.nombre).filter(Boolean).join(", ") + (S.p.titulo ? " en la escena: " + S.p.titulo : " conversan"))}"></label>
     <label>Luz<select id="eLuz">${LUCES.map((l) => `<option ${l === S.p.luz ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-    <label>Versiones<select id="eN"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+    <label>Versiones<select id="eN"><option selected>1</option><option>2</option><option>3</option><option>4</option></select></label>
     <button class="sec" data-act="escenario" ${S.busy.esc ? "disabled" : ""}>${S.busy.esc ? '<span class="spin"></span> Generando…' : "Generar escenario"}</button>
-    <p class="note">Cada versión cuesta unos $0.08.</p>
+    <p class="note">Ya viene llenado con lo de tu guion; solo cámbialo si quieres. Genera 1 (unos $0.08) y, si no te gusta, otra. Los ángulos (las 3 tomas) se crean solos en el siguiente paso a partir de este escenario.</p>
   </section>
   <section class="card" style="flex:2 1 460px"><h2>Elige uno</h2>
     <div class="grid">${[...new Set([...(S.versiones || []).map((v) => v.path), S.p.escenario_path].filter(Boolean))].map((x) => `<button class="pick ${x === S.p.escenario_path ? "on" : ""}" data-esc="${esc(x)}"><img class="media" src="${S.urls[x] || ""}" alt="Escenario"></button>`).join("") || '<p class="note">Aquí aparecen las versiones.</p>'}</div>
@@ -289,8 +303,8 @@ function vVideo() {
   const costo = (Math.max(4, Math.ceil(Number(S.p.duracion_seg || 10))) * 0.1345).toFixed(2);
   return `${encabezado(6, "Tu cutscene", "Seedance 2.5 Flash a 480p anima la imagen maestra con tus voces.", null)}
   <section class="card">
-    ${S.urls[S.p.video_path] ? `<video class="media" controls src="${S.urls[S.p.video_path]}"></video>
-      <div class="row"><a href="${S.urls[S.p.video_path]}" download="${esc(S.p.titulo)}.mp4" target="_blank" rel="noopener"><button class="pri">Descargar MP4</button></a></div>`
+    ${S.urls[S.p.video_path] ? `<video class="media" id="vid" controls crossorigin="anonymous" src="${S.urls[S.p.video_path]}">${subsData().length ? `<track default kind="subtitles" srclang="es" label="Subtítulos" src="${vttURL()}">` : ""}</video>
+      <div class="row"><a href="${S.urls[S.p.video_path]}" download="${esc(S.p.titulo)}.mp4" target="_blank" rel="noopener"><button>Descargar sin subtítulos</button></a>${subsData().length ? `<button class="pri" data-act="quemar" ${S.busy.quemar ? "disabled" : ""}>${S.busy.quemar ? '<span class="spin"></span> Grabando con subtítulos…' : "Descargar con subtítulos"}</button>` : `<span class="note">Regenera las voces para tener subtítulos.</span>`}</div>`
       : S.generando ? `<p><span class="spin"></span> Renderizando… ${S.cola != null ? "lugar en la fila: " + esc(S.cola) : ""} (suele tardar 1–4 min; puedes dejar esta pantalla abierta)</p>` : '<p class="note">Todavía no hay video.</p>'}
     <div class="row"><button class="sec" data-act="video" ${S.generando || S.busy.video ? "disabled" : ""}>${S.p.video_path ? "Regenerar video" : "Generar video"} (≈ $${costo})</button>
     <span class="note">Usa: hojas de ${S.reparto.map((r) => esc(per(r.personaje_id)?.nombre)).join(" y ")}, la imagen maestra y el audio de voces.</span></div>
@@ -350,6 +364,26 @@ const ACT = {
   guionTal: () => ocupado("tal", async () => {
     const t = $("#gTal").value.trim(); if (!t) throw new Error("Pega tu guion");
     await api("guion", { proyecto_id: S.p.id, guion_texto: t }); await cargarProyecto(S.p.id);
+  }),
+  guardarReglas: () => ocupado("reglas", async () => {
+    const r = $("#reglas").value.trim(); const { error } = await sb.from("ajustes").upsert({ owner: S.user.id, reglas: r, updated_at: new Date().toISOString() }); if (error) throw new Error(error.message); S.reglas = r; toast("Reglas guardadas");
+  }),
+  quemar: () => ocupado("quemar", async () => {
+    const v = document.createElement("video"); v.crossOrigin = "anonymous"; v.src = S.urls[S.p.video_path]; v.playsInline = true; v.preload = "auto";
+    await new Promise((r, j) => { v.addEventListener("loadeddata", r, { once: true }); v.addEventListener("error", () => j(new Error("No se pudo cargar el video")), { once: true }); });
+    const W = v.videoWidth, H = v.videoHeight; const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const ctx = cv.getContext("2d");
+    const cues = subsData(); const stream = cv.captureStream(30);
+    const mime = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"].find((m) => MediaRecorder.isTypeSupported(m));
+    const dibuja = () => {
+      ctx.drawImage(v, 0, 0, W, H); const t = v.currentTime; const c = cues.find((x) => t >= x.a && t <= x.b + 0.15);
+      if (c) { const fs = Math.round(H * 0.06); ctx.font = `bold ${fs}px Arial, sans-serif`; ctx.textAlign = "center"; ctx.lineJoin = "round"; ctx.lineWidth = Math.max(3, fs / 5); ctx.strokeStyle = "#000"; ctx.fillStyle = COLORES[c.k]; const ls = envolver(ctx, c.text, W * 0.86); ls.forEach((ln, i) => { const y = H * 0.92 - (ls.length - 1 - i) * fs * 1.2; ctx.strokeText(ln, W / 2, y); ctx.fillText(ln, W / 2, y); }); }
+      if (!v.ended) requestAnimationFrame(dibuja);
+    };
+    await v.play(); v.pause(); v.currentTime = 0; await new Promise((r) => v.addEventListener("seeked", r, { once: true }));
+    v.captureStream().getAudioTracks().forEach((t) => stream.addTrack(t));
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5000000 }); const parts = []; rec.ondataavailable = (e) => e.data.size && parts.push(e.data); const fin = new Promise((r) => (rec.onstop = r));
+    rec.start(); await v.play(); dibuja(); await new Promise((r) => (v.onended = r)); rec.stop(); await fin;
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(parts, { type: mime })); a.download = `${S.p.titulo || "video"} subtitulado.${mime.includes("mp4") ? "mp4" : "webm"}`; document.body.appendChild(a); a.click(); a.remove(); toast("Listo, se descargó con subtítulos");
   }),
   agregarLinea() { leerLineas(); S.lineas.push({ personaje_id: S.reparto[0]?.personaje_id, emocion: "", texto: "" }); render(); },
   guardarLineas: () => ocupado("guardar", guardarLineas),
