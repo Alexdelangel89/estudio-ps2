@@ -168,7 +168,7 @@ async function cargarProyecto(id) {
 }
 const per = (id) => S.personajes.find((x) => x.id === id);
 const enReparto = (id) => S.reparto.some((r) => r.personaje_id === id);
-const segs = () => Math.round(S.lineas.reduce((n, l) => n + String(l.texto || "").split(/\s+/).filter(Boolean).length, 0) / 2.5 + S.lineas.length * 0.35 + S.lineas.reduce((n, l) => n + Number(l.pausa_seg || 0), 0));
+const segs = () => S.lineas.reduce((n, l, i) => n + Math.max(4, Math.min(15, Math.ceil(Math.min(1.5, Number(l.pausa_seg || 0)) + (l.voz_dur ? Number(l.voz_dur) : String(l.texto || "").split(/\s+/).filter(Boolean).length / 2.5) + (String(l.accion || "").trim() ? 1.5 : 0.6) + (i === S.lineas.length - 1 ? 2 : 0)))), 0);
 
 // ---------- vistas ----------
 function nav() {
@@ -248,7 +248,7 @@ function vPersonajes() {
 }
 function vGuion() {
   const dur = segs();
-  return `${encabezado(2, "El guion", "Toma un tema sugerido o escribe tu idea. Máximo 30 segundos por video.", "escenario", "Siguiente: escenario", !S.lineas.length || dur > 30)}
+  return `${encabezado(2, "El guion", "Toma un tema sugerido o escribe tu idea. Máximo 55 segundos por video. Cada línea es una escena.", "escenario", "Siguiente: escenario", !S.lineas.length || dur > 55)}
   <div class="cols">
   <section class="card"><div class="row" style="justify-content:space-between"><h2>Ideas de temas</h2>
     <button data-act="ideas" style="height:36px" ${S.busy.ideas ? "disabled" : ""}>${S.busy.ideas ? '<span class="spin"></span>' : S.ideas.length ? "↻ Más ideas" : "Dame ideas"}</button></div>
@@ -265,7 +265,7 @@ function vGuion() {
     <p class="note">Los nombres del guion deben ser los de tus personajes en este video (ÉL = tu protagonista).</p>
   </section></div>
   <section class="card"><div class="row" style="justify-content:space-between"><h2>${esc(S.p.titulo)}</h2>
-    <span class="${dur > 30 ? "warn" : "note"}" style="padding:4px 10px">Duración estimada: ${dur} s ${dur > 30 ? "(recorta, máximo 30 s)" : ""}</span></div>
+    <span class="${dur > 55 ? "warn" : "note"}" style="padding:4px 10px">Duración estimada del video: ${dur} s ${dur > 55 ? "(recorta, máximo 55 s)" : ""}</span></div>
     <div class="line note" style="background:none;padding:0 6px"><span>Quién habla</span><span>Emoción</span><span>Lo que dice (la duración la pone la voz sola)</span><span title="Segundos de silencio ANTES de esta línea">Silencio antes (s)</span><span></span></div>
     ${S.lineas.map((l, k) => `<div class="line">
       <select data-lp="${k}" aria-label="Quién habla">${S.reparto.map((r) => `<option value="${r.personaje_id}" ${r.personaje_id === l.personaje_id ? "selected" : ""}>${esc(per(r.personaje_id)?.nombre)}</option>`).join("")}</select>
