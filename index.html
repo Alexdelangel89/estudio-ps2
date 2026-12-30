@@ -49,7 +49,7 @@ main{flex:999 1 560px;padding:30px 36px;display:flex;flex-direction:column;gap:2
 .media{width:100%;border-radius:12px;display:block;background:#000}
 .pick{padding:0;height:auto;border:3px solid var(--line);overflow:hidden;background:#000}
 .pick.on{border-color:var(--cy)}
-.line{display:grid;grid-template-columns:130px 140px minmax(0,1fr) 40px;gap:8px;align-items:center;padding:6px;border-radius:10px;background:var(--side)}
+.line .a{grid-column:1/-1}.line{display:grid;grid-template-columns:130px 140px minmax(0,1fr) 70px 40px;gap:8px;align-items:center;padding:6px;border-radius:10px;background:var(--side)}
 .note{font-size:13px;color:var(--mut2)}
 .warn{background:#2E1416;border:1px solid #6B2A2E;color:#FFD0D2;border-radius:12px;padding:12px 14px}
 .okbox{background:#10291F;border:1px solid #1F5C42;color:#B7E8CB;border-radius:12px;padding:12px 14px}
@@ -72,9 +72,11 @@ const SB_URL = "https://cgtnvgcbppfzdgehckqa.supabase.co";
 const SB_KEY = "sb_publishable_gH6LOaRPOSHLVXvzDeRkmQ_VfGXLNRD";
 const sb = createClient(SB_URL, SB_KEY);
 
-const VOCES = ["Aria","Roger","Sarah","Laura","Charlie","George","Callum","River","Liam","Charlotte","Alice","Matilda","Will","Jessica","Eric","Chris","Brian","Daniel","Lily","Rachel","Bill","Adam"];
-const GENERO = {Aria:"mujer",Roger:"hombre",Sarah:"mujer",Laura:"mujer",Charlie:"hombre",George:"hombre",Callum:"hombre",River:"neutra",Liam:"hombre",Charlotte:"mujer",Alice:"mujer",Matilda:"mujer",Will:"hombre",Jessica:"mujer",Eric:"hombre",Chris:"hombre",Brian:"hombre",Daniel:"hombre",Lily:"mujer",Rachel:"mujer",Bill:"hombre",Adam:"hombre"};
-const EMOS = ["thoughtful","annoyed","hesitant","bored","surprised","sighs","hopeful","angry","excited","whispering","laughing","sad","sarcastic"];
+const VOZ_ID = { Hugo: "HIkzxzvsigFIynXHHKhU", Adriel: "TNuNcwk4LzbPpi1XEANc", Angel: "qMcg3QC5gVYdQWvgdscG", Roberto: "kv8mm0O10LmmJ1KUHP4L", Jay: "qvN99qHpu3uqmqBD6pEt", Miguel: "Ea3eYxXujQVVwq2KhqGC", Juan: "WOSzFvlJRm2hkYb3KA5w", Sofia: "hrlCBOGwBPZYViXHeZjS", Gabriela: "hHjbwzYZW17oh0p05AKv", Janet: "eN69TiMb3rVFwNZe37yM" };
+const VOCES = Object.keys(VOZ_ID);
+const GENERO = { Hugo: "hombre", Adriel: "hombre", Angel: "hombre", Roberto: "hombre", Jay: "hombre", Miguel: "hombre", Juan: "hombre", Sofia: "mujer", Gabriela: "mujer", Janet: "mujer" };
+const DESC = { Hugo: "grave y serio, adulto", Adriel: "grave, con autoridad", Angel: "serio, voz de misterio", Roberto: "grave y neutro, joven", Jay: "cálido y seguro, adulto", Miguel: "joven y entusiasta", Juan: "tranquilo, norteño", Sofia: "clara y natural", Gabriela: "señora madura, cálida", Janet: "cálida y amable" };
+const EMOS = ["serious","calm","sarcastic","bored","annoyed","angry","surprised","hesitant","thoughtful","excited","laughing","whispering","sighs","sad"];
 const LUCES = ["Fluorescente de techo","Atardecer cálido","Noche con luz azul","Neón","Luz de día"];
 const PASOS = [["personajes","Personajes"],["guion","Guion"],["escenario","Escenario"],["maestra","Imagen maestra"],["voces","Voces"],["video","Video final"]];
 
@@ -136,7 +138,7 @@ async function cargarProyecto(id) {
 }
 const per = (id) => S.personajes.find((x) => x.id === id);
 const enReparto = (id) => S.reparto.some((r) => r.personaje_id === id);
-const segs = () => Math.round(S.lineas.reduce((n, l) => n + String(l.texto || "").split(/\s+/).filter(Boolean).length, 0) / 2.5 + S.lineas.length * 0.35);
+const segs = () => Math.round(S.lineas.reduce((n, l) => n + String(l.texto || "").split(/\s+/).filter(Boolean).length, 0) / 2.5 + S.lineas.length * 0.35 + S.lineas.reduce((n, l) => n + Number(l.pausa_seg || 0), 0));
 
 // ---------- vistas ----------
 function nav() {
@@ -189,7 +191,7 @@ function vPersonajes() {
   <section class="card"><h2>Crear personaje nuevo</h2>
     <label>Fotos de referencia (1 a 3 de la misma persona: una de cuerpo completo y una de la cara)<input type="file" id="nFoto" accept="image/*" multiple></label>
     <label>Nombre<input id="nNombre" placeholder="Ej. Alex"></label>
-    <label>Voz fija (habla en español)<div class="row"><select id="nVoz" style="flex:1">${["hombre","mujer","neutra"].map((g) => `<optgroup label="Voces de ${g}">${libres.filter((v) => GENERO[v] === g).map((v) => `<option value="${v}">${v} (${g})</option>`).join("")}</optgroup>`).join("")}</select>
+    <label>Voz fija (voces mexicanas, dale ▶ para oírla)<div class="row"><select id="nVoz" style="flex:1">${["hombre","mujer"].map((g) => `<optgroup label="Voces de ${g}">${libres.filter((v) => GENERO[v] === g).map((v) => `<option value="${v}">${v} · ${DESC[v]}</option>`).join("")}</optgroup>`).join("")}</select>
       <button data-act="escuchar" style="height:40px" ${S.busy.escuchar ? "disabled" : ""}>${S.busy.escuchar ? '<span class="spin"></span>' : "▶ Escuchar"}</button></div></label>
     <label>Descripción breve (opcional)<input id="nDesc" placeholder="Ej. chico musculoso con camiseta negra"></label>
     <button class="sec" data-act="crearPersonaje" ${S.busy.crear ? "disabled" : ""}>${S.busy.crear ? '<span class="spin"></span> Creando y generando hoja…' : "Crear y generar hoja PS2"}</button>
@@ -208,14 +210,19 @@ function vGuion() {
     <label>Tema o idea<textarea id="gIdea" rows="5" placeholder="Cuéntala como se la contarías a alguien">${esc(S.p.idea_propia || S.p.tema || "")}</textarea></label>
     <label>Duración: <b id="gDurL" style="color:var(--ink)">18 s</b><input type="range" id="gDur" min="3" max="30" value="18"></label>
     <button class="sec" data-act="guion" ${S.busy.guion ? "disabled" : ""}>${S.busy.guion ? '<span class="spin"></span> Escribiendo…' : "Escribir guion"}</button>
+  </section>
+  <section class="card"><h2>Pegar mi guion tal cual</h2>
+    <label>Tu guion (respeta tus diálogos palabra por palabra; acotaciones entre paréntesis y silencios como "tres segundos")<textarea id="gTal" rows="9" placeholder="GODÍN: Te voy a dar un consejo de negocios.&#10;(Él cierra su laptop)&#10;Tres segundos.&#10;ÉL: Once años. Qué constancia."></textarea></label>
+    <button class="sec" data-act="guionTal" ${S.busy.tal ? "disabled" : ""}>${S.busy.tal ? '<span class="spin"></span> Acomodando…' : "Usar mi guion"}</button>
+    <p class="note">Los nombres del guion deben ser los de tus personajes en este video (ÉL = tu protagonista).</p>
   </section></div>
   <section class="card"><div class="row" style="justify-content:space-between"><h2>${esc(S.p.titulo)}</h2>
     <span class="${dur > 30 ? "warn" : "note"}" style="padding:4px 10px">Duración estimada: ${dur} s ${dur > 30 ? "(recorta, máximo 30 s)" : ""}</span></div>
     ${S.lineas.map((l, k) => `<div class="line">
       <select data-lp="${k}" aria-label="Quién habla">${S.reparto.map((r) => `<option value="${r.personaje_id}" ${r.personaje_id === l.personaje_id ? "selected" : ""}>${esc(per(r.personaje_id)?.nombre)}</option>`).join("")}</select>
       <select data-le="${k}" aria-label="Emoción"><option value="">sin emoción</option>${EMOS.map((e) => `<option ${e === l.emocion ? "selected" : ""}>${e}</option>`).join("")}</select>
-      <input class="t" data-lt="${k}" value="${esc(l.texto)}" aria-label="Texto">
-      <button data-ld="${k}" aria-label="Borrar línea" style="height:40px;padding:0">✕</button></div>`).join("")}
+      <input class="t" data-lt="${k}" value="${esc(l.texto)}" aria-label="Texto"><input data-lpau="${k}" type="number" min="0" max="5" step="0.5" value="${Number(l.pausa_seg || 0)}" title="Silencio antes de esta línea (segundos)" aria-label="Silencio antes (s)">
+      <button data-ld="${k}" aria-label="Borrar línea" style="height:40px;padding:0">✕</button><input class="a" data-la="${k}" value="${esc(l.accion || "")}" placeholder="Acción (opcional): qué hace mientras lo dice" aria-label="Acción"></div>`).join("")}
     <div class="row"><button data-act="agregarLinea" style="height:38px">+ Agregar línea</button>
       <button class="pri" data-act="guardarLineas" style="height:38px" ${S.busy.guardar ? "disabled" : ""}>Guardar cambios</button>
       <span class="note">Solo pueden hablar: ${S.reparto.map((r) => esc(per(r.personaje_id)?.nombre)).join(", ")}</span></div>
@@ -297,7 +304,7 @@ const ACT = {
     const fs = [...$("#nFoto").files].slice(0, 3); const voz = $("#nVoz").value;
     if (!fs.length || !nombre || !voz) throw new Error("Pon al menos una foto, nombre y voz");
     const paths = []; for (const x of fs) paths.push(await subir(x, "fotos"));
-    const { data, error } = await sb.from("personajes").insert({ nombre, voz_id: voz, voz_nombre: voz, foto_path: paths[0], fotos: paths.slice(1), descripcion: $("#nDesc").value.trim() || null }).select().single();
+    const { data, error } = await sb.from("personajes").insert({ nombre, voz_id: VOZ_ID[voz], voz_nombre: voz, foto_path: paths[0], fotos: paths.slice(1), descripcion: $("#nDesc").value.trim() || null }).select().single();
     if (error) throw new Error(error.code === "23505" ? "Ese nombre o esa voz ya la usa otro personaje" : error.message);
     ["nFoto", "nNombre", "nDesc"].forEach((id) => { const e = document.getElementById(id); if (e) e.value = ""; });
     await cargarTodo(); render(); toast("Personaje creado. Generando su hoja PS2…");
@@ -313,6 +320,10 @@ const ACT = {
   guion: () => ocupado("guion", async () => {
     const t = $("#gIdea").value.trim(); if (!t) throw new Error("Escribe o elige un tema");
     await api("guion", { proyecto_id: S.p.id, idea_propia: t, duracion_seg: Number($("#gDur").value) }); await cargarProyecto(S.p.id);
+  }),
+  guionTal: () => ocupado("tal", async () => {
+    const t = $("#gTal").value.trim(); if (!t) throw new Error("Pega tu guion");
+    await api("guion", { proyecto_id: S.p.id, guion_texto: t }); await cargarProyecto(S.p.id);
   }),
   agregarLinea() { leerLineas(); S.lineas.push({ personaje_id: S.reparto[0]?.personaje_id, emocion: "", texto: "" }); render(); },
   guardarLineas: () => ocupado("guardar", guardarLineas),
@@ -337,11 +348,11 @@ async function vigilar() {
   setTimeout(vigilar, 10000);
 }
 function leerLineas() {
-  S.lineas = S.lineas.map((l, k) => ({ ...l, personaje_id: document.querySelector(`[data-lp="${k}"]`)?.value ?? l.personaje_id, emocion: document.querySelector(`[data-le="${k}"]`)?.value ?? l.emocion, texto: document.querySelector(`[data-lt="${k}"]`)?.value ?? l.texto }));
+  S.lineas = S.lineas.map((l, k) => ({ ...l, personaje_id: document.querySelector(`[data-lp="${k}"]`)?.value ?? l.personaje_id, emocion: document.querySelector(`[data-le="${k}"]`)?.value ?? l.emocion, texto: document.querySelector(`[data-lt="${k}"]`)?.value ?? l.texto, accion: document.querySelector(`[data-la="${k}"]`)?.value ?? l.accion, pausa_seg: Number(document.querySelector(`[data-lpau="${k}"]`)?.value ?? l.pausa_seg ?? 0) }));
 }
 async function guardarLineas() {
   leerLineas();
-  const filas = S.lineas.filter((l) => l.texto.trim()).map((l, i) => ({ proyecto_id: S.p.id, orden: i, personaje_id: l.personaje_id, emocion: l.emocion || null, texto: l.texto.trim() }));
+  const filas = S.lineas.filter((l) => l.texto.trim()).map((l, i) => ({ proyecto_id: S.p.id, orden: i, personaje_id: l.personaje_id, emocion: l.emocion || null, texto: l.texto.trim(), accion: (l.accion || "").trim() || null, pausa_seg: Math.max(0, Math.min(5, Number(l.pausa_seg) || 0)) }));
   await sb.from("lineas").delete().eq("proyecto_id", S.p.id);
   if (filas.length) { const { error } = await sb.from("lineas").insert(filas); if (error) throw new Error(error.message); }
   await sb.from("proyectos").update({ audio_path: null, updated_at: new Date().toISOString() }).eq("id", S.p.id);
