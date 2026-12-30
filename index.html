@@ -46,7 +46,7 @@ main{flex:999 1 560px;padding:30px 36px;display:flex;flex-direction:column;gap:2
 .pcard.on{border-color:var(--cy)}
 .pcard .img{height:200px;background:#000 center/cover no-repeat;position:relative}
 .pcard .body{padding:12px;display:flex;flex-direction:column;gap:8px}
-.media{width:100%;border-radius:12px;display:block;background:#000}
+.media{width:100%;border-radius:12px;display:block;background:#000;cursor:zoom-in}.pcard .img{cursor:zoom-in}
 .pick{padding:0;height:auto;border:3px solid var(--line);overflow:hidden;background:#000}
 .pick.on{border-color:var(--cy)}
 .line .a{grid-column:1/-1}.line{display:grid;grid-template-columns:130px 140px minmax(0,1fr) 70px 40px;gap:8px;align-items:center;padding:6px;border-radius:10px;background:var(--side)}
@@ -202,7 +202,7 @@ function vPersonajes() {
         <button data-toggle="${x.id}" class="${on ? "" : "pri"}" style="height:36px;flex:1">${on ? "Quitar" : "Agregar"}</button>
         ${!x.hoja_path ? `<button data-hoja="${x.id}" style="height:36px;flex:1" ${S.busy["hoja" + x.id] ? "disabled" : ""}>${S.busy["hoja" + x.id] ? '<span class="spin"></span>' : "Generar hoja"}</button>` : `<button data-hoja="${x.id}" style="height:36px" title="Rehacer hoja" aria-label="Rehacer hoja" ${S.busy["hoja" + x.id] ? "disabled" : ""}>${S.busy["hoja" + x.id] ? '<span class="spin"></span>' : "↻"}</button>`}
       </div>
-      ${on ? `<label>Lado en cámara<select data-lado="${x.id}">${["izquierda","derecha","centro"].map((l) => `<option ${l === lado ? "selected" : ""}>${l}</option>`).join("")}</select></label>` : ""}
+      ${on ? `<label>Lado en pantalla (izquierda o derecha; se respeta en todas las tomas)<select data-lado="${x.id}">${["izquierda","derecha","centro"].map((l) => `<option ${l === lado ? "selected" : ""}>${l}</option>`).join("")}</select></label>` : ""}
       </div></div>`; }).join("")}</div>` : `<p class="note">Crea tu primer personaje a la derecha.</p>`}
     <div class="note">${lock} Cada personaje tiene una sola voz para siempre; ninguna voz se repite entre personajes.</div>
   </section>
@@ -270,6 +270,8 @@ function vMaestra() {
   <section class="card">
     <div class="row">${S.reparto.map((r, i) => `<span class="chip" style="color:var(--ink);background:var(--side);border-color:var(--line)">Imagen ${i + 1}: hoja de ${esc(per(r.personaje_id)?.nombre)} · ${esc(r.lado || "")}</span>`).join("")}<span class="chip" style="color:var(--ink);background:var(--side);border-color:var(--line)">Imagen ${S.reparto.length + 1}: escenario</span></div>
     ${S.urls[S.p.maestra_path] ? `<img class="media" src="${S.urls[S.p.maestra_path]}" alt="Imagen maestra con tomas A, B y C">` : '<p class="note">Todavía no hay imagen maestra.</p>'}
+    <div class="row">${["Toma A", "Toma B", "Toma C"].map((t, i) => `<label style="flex:1">${t}<select id="tom${i}">${[["general","Cuerpo completo, los dos"],["medio","Medio, de la cintura arriba"],["closeup","Close-up a tu protagonista"],["closeup2","Close-up al otro personaje"],["hombro","Por encima del hombro de tu protagonista (se ve su espalda y el otro le habla)"],["hombro2","Por encima del hombro del otro (tu protagonista de frente)"],["perfil","De perfil, los dos frente a frente"],["frontal","Tu protagonista de frente a cámara"]].map(([v, n]) => `<option value="${v}" ${v === ["general","hombro","closeup"][i] ? "selected" : ""}>${n}</option>`).join("")}</select></label>`).join("")}</div>
+    <p class="note">Tu protagonista es el primer personaje que agregaste al video. El video corta entre estas 3 tomas según quién habla.</p>
     <div class="row"><button class="sec" data-act="maestra" ${S.busy.maestra ? "disabled" : ""}>${S.busy.maestra ? '<span class="spin"></span> Generando (≈1 min)…' : S.p.maestra_path ? "Rehacer imagen maestra" : "Generar imagen maestra"}</button><span class="note">≈ $0.12 por intento. Revisa: misma cara, personajes grandes, cada quien de su lado.</span></div>
     ${S.p.prompt_maestra ? `<details><summary class="note">Ver prompt usado</summary><pre style="white-space:pre-wrap;font-size:12.5px;color:var(--mut)">${esc(S.p.prompt_maestra)}</pre></details>` : ""}
   </section>`;
@@ -357,7 +359,7 @@ const ACT = {
     const r = await api("escenario", { proyecto_id: S.p.id, lugar, accion: $("#eAccion").value.trim() || undefined, luz: $("#eLuz").value, versiones: Number($("#eN").value), referencia_path });
     S.versiones = r.versiones; r.versiones.forEach((v) => (S.urls[v.path] = v.url)); await cargarProyecto(S.p.id);
   }),
-  maestra: () => ocupado("maestra", async () => { const r = await api("maestra", { proyecto_id: S.p.id }); S.urls[r.maestra_path] = r.url; await cargarProyecto(S.p.id); await cargarTodo(); }),
+  maestra: () => ocupado("maestra", async () => { const r = await api("maestra", { proyecto_id: S.p.id, tomas: [0, 1, 2].map((i) => $("#tom" + i)?.value || "general") }); S.urls[r.maestra_path] = r.url; await cargarProyecto(S.p.id); await cargarTodo(); }),
   voces: () => ocupado("voces", async () => { const r = await api("voces", { proyecto_id: S.p.id }); S.urls[r.audio_path] = r.url; await cargarProyecto(S.p.id); await cargarTodo(); }),
   video: () => ocupado("video", async () => { const r = await api("video", { proyecto_id: S.p.id }); S.generando = r.generacion_id; vigilar(); }),
 };
@@ -395,6 +397,12 @@ async function toggle(id) {
 }
 
 document.addEventListener("click", async (e) => {
+  const lb = document.getElementById("lb"); if (lb && e.target.closest("#lb")) { lb.remove(); return; }
+  const im = e.target.closest("img.media, .pcard .img");
+  if (im && !e.target.closest("button")) {
+    const src = im.tagName === "IMG" ? im.src : (getComputedStyle(im).backgroundImage.match(/url\("?(.*?)"?\)/) || [])[1];
+    if (src) { const d = document.createElement("div"); d.id = "lb"; d.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:9999;display:flex;align-items:center;justify-content:center;cursor:zoom-out;padding:20px"; d.innerHTML = `<img src="${src}" style="max-width:100%;max-height:100%;object-fit:contain"><span style="position:absolute;top:14px;right:20px;color:#fff;font-size:14px">Clic para cerrar · abre en pestaña nueva para zoom</span>`; d.querySelector("img").addEventListener("click", (ev) => { ev.stopPropagation(); window.open(src, "_blank"); }); document.body.appendChild(d); return; }
+  }
   const b = e.target.closest("button,[data-go]"); if (!b) return;
   const d = b.dataset;
   try {
