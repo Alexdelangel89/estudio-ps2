@@ -238,7 +238,7 @@ function vPersonajes() {
       <button data-act="escuchar" style="height:40px" ${S.busy.escuchar ? "disabled" : ""}>${S.busy.escuchar ? '<span class="spin"></span>' : "▶ Escuchar"}</button></div></label>
     <label>Descripción breve (opcional)<input id="nDesc" placeholder="Ej. chico musculoso con camiseta negra"></label>
     <button class="sec" data-act="crearPersonaje" ${S.busy.crear ? "disabled" : ""}>${S.busy.crear ? '<span class="spin"></span> Creando y generando hoja…' : "Crear y generar hoja PS2"}</button>
-    <p class="note">La hoja cuesta unos $0.08. Revisa que la cara sea igual en todos los paneles; si no, rehazla.</p>
+    <p class="note">La hoja cuesta unos $0.16 (primero convierte tu foto a personaje PS2 y luego arma la hoja, como el curso). Revisa que la cara sea igual en todos los paneles; si no, rehazla.</p>
   </section></div>`;
 }
 function vGuion() {
@@ -477,7 +477,7 @@ document.addEventListener("click", async (e) => {
     else if (d.qf) { URL.revokeObjectURL(S.fotos[d.qf].url); S.fotos.splice(Number(d.qf), 1); render(); }
     else if (d.toggle) await toggle(d.toggle);
     else if (d.retoma) await ocupado("maestra", async () => { await api("maestra", { proyecto_id: S.p.id, tomas: [0, 1, 2, 3, 4].map((i) => $("#tom" + i)?.value || "general"), solo: Number(d.retoma), ajuste: $("#ajMae")?.value.trim() || undefined }); await cargarProyecto(S.p.id); await cargarTodo(); });
-    else if (d.hoja) { const aj = (window.prompt("¿Quieres cambiar algo en la hoja? Escríbelo (o deja vacío para rehacerla igual):", "") ?? null); if (aj === null) return; await ocupado("hoja" + d.hoja, async () => { await api("hoja", { personaje_id: d.hoja, ajuste: aj.trim() || undefined }); await cargarTodo(); }); }
+    else if (d.hoja) { const aj = ""; await ocupado("hoja" + d.hoja, async () => { await api("hoja", { personaje_id: d.hoja, ajuste: aj.trim() || undefined }); await cargarTodo(); }); }
     else if (d.idea) { const i = S.ideas[d.idea]; $("#gIdea").value = `${i.tema}: ${i.sinopsis}`; $("#gDur").value = Math.min(30, i.duracion_seg || 18); $("#gDurL").textContent = $("#gDur").value + " s"; }
     else if (d.ld) { leerLineas(); S.lineas.splice(Number(d.ld), 1); render(); try { await guardarLineas(); toast("Guion guardado"); } catch (err) { toast("No se guardó: " + err.message); } }
     else if (d.esc) { await api("elegirEscenario", { proyecto_id: S.p.id, path: d.esc }); await cargarProyecto(S.p.id); render(); }
