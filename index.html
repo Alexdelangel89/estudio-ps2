@@ -330,6 +330,7 @@ function vVideo() {
   ${faltaVoz ? '<section class="card"><p class="note">⚠️ Faltan voces de algunas líneas. Ve al paso Voces y dale Generar antes de crear escenas.</p></section>' : ""}
   <section class="card"><h2>Vista previa: todas las escenas unidas</h2>
     <p class="note">${hechas.length} de ${S.lineas.length} escenas hechas · video completo ≈ ${total} s · lo que falta cuesta ≈ $${falta.toFixed(2)}</p>
+    ${falta > 0 && !faltaVoz ? `<div class="row"><button class="pri" data-act="todasEsc" ${S.busy.todasEsc ? "disabled" : ""}>${S.busy.todasEsc ? '<span class="spin"></span> Mandando escenas…' : "Generar todas las que faltan a la vez · $" + falta.toFixed(2)}</button><span class="note">Se hacen todas al mismo tiempo: tardan lo mismo que una sola (~6 min).</span></div>` : ""}
     ${hechas.length ? `<div style="position:relative;max-width:760px"><video class="media" id="vidE" playsinline crossorigin="anonymous"></video><div id="subE" class="subE"></div></div>
     <div class="row"><button class="pri" data-act="verTodo">▶ Reproducir todo</button><button class="sec" data-act="pararTodo">■ Parar</button>
     <label style="display:flex;flex-direction:row;align-items:center;gap:8px;margin:0"><input type="checkbox" id="conSubs" checked style="width:auto"> Con subtítulos</label>
@@ -444,6 +445,7 @@ async function setEstado(e) { await sb.from("proyectos").update({ estado: e, upd
 
 const ACT = {
   verTodo() { reproducirEsc(false); },
+  async todasEsc() { await ocupado("todasEsc", async () => { let n = 0; for (const l of S.lineas) { if (l.esc_path || S.escPend?.[l.id] || (String(l.texto || "").trim() && !l.voz_path)) continue; const r = await api("escena", { proyecto_id: S.p.id, linea_id: l.id }); S.escPend = { ...(S.escPend || {}), [l.id]: r.generacion_id }; n++; } toast(n + " escenas en proceso al mismo tiempo"); clearTimeout(vigilarEsc.t); vigilarEsc.t = setTimeout(vigilarEsc, 10000); }); },
   pararTodo() { pararEsc(); },
   async quemarEsc() { await ocupado("quemarEsc", () => reproducirEsc(true)); },
   async enviarCodigo() { S.email = $("#lEmail").value.trim(); const { error } = await sb.auth.signInWithOtp({ email: S.email, options: { emailRedirectTo: location.origin } }); if (error) return toast(error.message); S.codigoEnviado = true; render(); },
