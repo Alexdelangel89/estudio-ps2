@@ -414,7 +414,7 @@ function leerLineas() {
 }
 async function guardarLineas() {
   leerLineas();
-  const filas = S.lineas.filter((l) => l.texto.trim()).map((l, i) => ({ proyecto_id: S.p.id, orden: i, personaje_id: l.personaje_id, emocion: l.emocion || null, texto: l.texto.trim(), accion: (l.accion || "").trim() || null, pausa_seg: Math.max(0, Math.min(5, Number(l.pausa_seg) || 0)) }));
+  const filas = S.lineas.filter((l) => String(l.texto || "").trim() || String(l.accion || "").trim()).map((l, i) => ({ proyecto_id: S.p.id, orden: i, personaje_id: l.personaje_id, emocion: l.emocion || null, texto: String(l.texto || "").trim(), accion: (l.accion || "").trim() || null, pausa_seg: Math.max(0, Math.min(5, Number(l.pausa_seg) || 0)) }));
   await sb.from("lineas").delete().eq("proyecto_id", S.p.id);
   if (filas.length) { const { error } = await sb.from("lineas").insert(filas); if (error) throw new Error(error.message); }
   await sb.from("proyectos").update({ audio_path: null, updated_at: new Date().toISOString() }).eq("id", S.p.id);
@@ -448,7 +448,7 @@ document.addEventListener("click", async (e) => {
     else if (d.toggle) await toggle(d.toggle);
     else if (d.hoja) await ocupado("hoja" + d.hoja, async () => { await api("hoja", { personaje_id: d.hoja }); await cargarTodo(); });
     else if (d.idea) { const i = S.ideas[d.idea]; $("#gIdea").value = `${i.tema}: ${i.sinopsis}`; $("#gDur").value = Math.min(30, i.duracion_seg || 18); $("#gDurL").textContent = $("#gDur").value + " s"; }
-    else if (d.ld) { leerLineas(); S.lineas.splice(Number(d.ld), 1); render(); }
+    else if (d.ld) { leerLineas(); S.lineas.splice(Number(d.ld), 1); render(); try { await guardarLineas(); toast("Guion guardado"); } catch (err) { toast("No se guardó: " + err.message); } }
     else if (d.esc) { await api("elegirEscenario", { proyecto_id: S.p.id, path: d.esc }); await cargarProyecto(S.p.id); render(); }
     else if (d.sig) {
       if (S.vista === "guion") await guardarLineas();
