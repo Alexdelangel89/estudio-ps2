@@ -307,13 +307,13 @@ function vVideo() {
     ${S.urls[S.p.video_path] ? `<video class="media" id="vid" controls crossorigin="anonymous" src="${S.urls[S.p.video_path]}">${subsData().length ? `<track default kind="subtitles" srclang="es" label="Subtítulos" src="${vttURL()}">` : ""}</video>
       <div class="row"><a href="${S.urls[S.p.video_path]}" download="${esc(S.p.titulo)}.mp4" target="_blank" rel="noopener"><button>Descargar video original</button></a></div>
       <section class="card" style="margin-top:12px"><h2>Sonidos (ambiente y efectos)</h2>
-        ${S.p.sonidos ? `<p class="note">Ambiente: ${esc(S.p.sonidos.ambiente_prompt || "")}</p>${(S.p.sonidos.efectos || []).map((e) => `<div class="note">${Number(e.t).toFixed(1)} s · ${esc(e.prompt)}</div>`).join("")}` : `<p class="note">Todavía no hay sonidos. Se generan con ElevenLabs y se mezclan en el segundo exacto al descargar el video final.</p>`}
+        ${S.p.sonidos ? `<p class="note">Ambiente: ${esc(S.p.sonidos.ambiente_prompt || "")}</p>${(S.p.sonidos.efectos || []).map((e) => `<div class="note">${Number(e.t).toFixed(1)} s · ${esc(e.prompt)}</div>`).join("")}` : `<p class="note">Se generan solos al darle Generar video: la IA lee tu guion, crea el ambiente y cada efecto, y se mezclan en el segundo exacto al descargar el video final.</p>`}
         <div class="row"><button class="sec" data-act="sonidos" ${S.busy.sonidos ? "disabled" : ""}>${S.busy.sonidos ? '<span class="spin"></span> Generando sonidos…' : (S.p.sonidos ? "Rehacer sonidos" : "Generar sonidos") + " (≈ $0.06)"}</button></div>
       </section>
       <div class="row" style="margin-top:12px"><label style="display:flex;flex-direction:row;align-items:center;gap:8px;margin:0"><input type="checkbox" id="conSubs" checked style="width:auto"> Con subtítulos</label>
         <button class="pri" data-act="quemar" ${S.busy.quemar ? "disabled" : ""}>${S.busy.quemar ? '<span class="spin"></span> Grabando video final…' : "Descargar video final (sonidos + subtítulos)"}</button></div>`
       : S.generando ? `<p><span class="spin"></span> Renderizando… ${S.cola != null ? "lugar en la fila: " + esc(S.cola) : ""} (suele tardar 1–4 min; puedes dejar esta pantalla abierta)</p>` : '<p class="note">Todavía no hay video.</p>'}
-    <div class="row"><button class="sec" data-act="video" ${S.generando || S.busy.video ? "disabled" : ""}>${S.p.video_path ? "Regenerar video" : "Generar video"} (≈ $${costo})</button>
+    <div class="row"><button class="sec" data-act="video" ${S.generando || S.busy.video ? "disabled" : ""}>${S.p.video_path ? "Regenerar video" : "Generar video"} (≈ $${(Number(costo) + 0.06).toFixed(2)} con sonidos)</button>
     <span class="note">Usa: hojas de ${S.reparto.map((r) => esc(per(r.personaje_id)?.nombre)).join(" y ")}, la imagen maestra y el audio de voces.</span></div>
   </section>`;
 }
@@ -408,7 +408,7 @@ const ACT = {
   }),
   maestra: () => ocupado("maestra", async () => { const r = await api("maestra", { proyecto_id: S.p.id, tomas: [0, 1, 2, 3, 4, 5].map((i) => $("#tom" + i)?.value || "general") }); S.urls[r.maestra_path] = r.url; await cargarProyecto(S.p.id); await cargarTodo(); }),
   voces: () => ocupado("voces", async () => { const r = await api("voces", { proyecto_id: S.p.id }); S.urls[r.audio_path] = r.url; await cargarProyecto(S.p.id); await cargarTodo(); }),
-  video: () => ocupado("video", async () => { const r = await api("video", { proyecto_id: S.p.id }); S.generando = r.generacion_id; vigilar(); }),
+  video: () => ocupado("video", async () => { const r = await api("video", { proyecto_id: S.p.id }); S.generando = r.generacion_id; vigilar(); api("sonidos", { proyecto_id: S.p.id }).then(async () => { await cargarProyecto(S.p.id); render(); toast("Sonidos listos"); }).catch((e) => toast("Sonidos: " + e.message)); }),
 };
 async function vigilar() {
   clearTimeout(vigilar.t);
