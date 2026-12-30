@@ -73,6 +73,7 @@ const SB_KEY = "sb_publishable_gH6LOaRPOSHLVXvzDeRkmQ_VfGXLNRD";
 const sb = createClient(SB_URL, SB_KEY);
 
 const VOCES = ["Aria","Roger","Sarah","Laura","Charlie","George","Callum","River","Liam","Charlotte","Alice","Matilda","Will","Jessica","Eric","Chris","Brian","Daniel","Lily","Rachel","Bill","Adam"];
+const GENERO = {Aria:"mujer",Roger:"hombre",Sarah:"mujer",Laura:"mujer",Charlie:"hombre",George:"hombre",Callum:"hombre",River:"neutra",Liam:"hombre",Charlotte:"mujer",Alice:"mujer",Matilda:"mujer",Will:"hombre",Jessica:"mujer",Eric:"hombre",Chris:"hombre",Brian:"hombre",Daniel:"hombre",Lily:"mujer",Rachel:"mujer",Bill:"hombre",Adam:"hombre"};
 const EMOS = ["thoughtful","annoyed","hesitant","bored","surprised","sighs","hopeful","angry","excited","whispering","laughing","sad","sarcastic"];
 const LUCES = ["Fluorescente de techo","Atardecer cálido","Noche con luz azul","Neón","Luz de día"];
 const PASOS = [["personajes","Personajes"],["guion","Guion"],["escenario","Escenario"],["maestra","Imagen maestra"],["voces","Voces"],["video","Video final"]];
@@ -186,10 +187,10 @@ function vPersonajes() {
     <div class="note">${lock} Cada personaje tiene una sola voz para siempre; ninguna voz se repite entre personajes.</div>
   </section>
   <section class="card"><h2>Crear personaje nuevo</h2>
-    <label>Foto de referencia (cara visible y buena luz)<input type="file" id="nFoto" accept="image/*"></label>
+    <label>Fotos de referencia (1 a 3 de la misma persona: una de cuerpo completo y una de la cara)<input type="file" id="nFoto" accept="image/*" multiple></label>
     <label>Nombre<input id="nNombre" placeholder="Ej. Alex"></label>
-    <label>Voz fija<select id="nVoz">${libres.map((v) => `<option>${v}</option>`).join("")}<option value="__id">Usar un ID de voz de ElevenLabs…</option></select></label>
-    <label id="nVozIdW" hidden>ID de voz de ElevenLabs<input id="nVozId" placeholder="Ej. 21m00Tcm4TlvDq8ikWAM"></label>
+    <label>Voz fija (habla en español)<div class="row"><select id="nVoz" style="flex:1">${["hombre","mujer","neutra"].map((g) => `<optgroup label="Voces de ${g}">${libres.filter((v) => GENERO[v] === g).map((v) => `<option value="${v}">${v} (${g})</option>`).join("")}</optgroup>`).join("")}</select>
+      <button data-act="escuchar" style="height:40px" ${S.busy.escuchar ? "disabled" : ""}>${S.busy.escuchar ? '<span class="spin"></span>' : "▶ Escuchar"}</button></div></label>
     <label>Descripción breve (opcional)<input id="nDesc" placeholder="Ej. chico musculoso con camiseta negra"></label>
     <button class="sec" data-act="crearPersonaje" ${S.busy.crear ? "disabled" : ""}>${S.busy.crear ? '<span class="spin"></span> Creando y generando hoja…' : "Crear y generar hoja PS2"}</button>
     <p class="note">La hoja cuesta unos $0.08. Revisa que la cara sea igual en todos los paneles; si no, rehazla.</p>
@@ -268,8 +269,8 @@ function vVideo() {
 }
 function vLogin() {
   return `<div class="card login"><h1>Estudio PS2</h1>
-  ${S.codigoEnviado ? `<p class="sub">Te mandé un código a ${esc(S.email)}. Escríbelo aquí.</p><label>Código<input id="lCode" inputmode="numeric" autocomplete="one-time-code"></label><button class="pri" data-act="verificar">Entrar</button>`
-    : `<p class="sub">Entra con tu correo; te llega un código.</p><label>Correo<input id="lEmail" type="email" autocomplete="email"></label><button class="pri" data-act="enviarCodigo">Enviar código</button>`}
+  ${S.codigoEnviado ? `<p class="sub">Listo. Revisa ${esc(S.email)} y abre el link del correo en esta misma computadora.</p>`
+    : `<p class="sub">Escribe tu correo y te llega un link para entrar.</p><label>Correo<input id="lEmail" type="email" autocomplete="email"></label><button class="pri" data-act="enviarCodigo">Enviarme el link</button>`}
   </div>`;
 }
 function render() {
@@ -280,7 +281,6 @@ function render() {
   r.innerHTML = `<div class="app">${nav()}<main>${(S.p || S.vista === "inicio") ? v() : vInicio()}</main></div>`;
   Object.entries(keep).forEach(([id, val]) => { const e = document.getElementById(id); if (e && !e.dataset.fresh) e.value = val; });
   const d = $("#gDur"); if (d) { $("#gDurL").textContent = d.value + " s"; }
-  const vz = $("#nVoz"); if (vz) $("#nVozIdW").hidden = vz.value !== "__id";
 }
 
 // ---------- acciones ----------
@@ -288,20 +288,26 @@ async function ir(v) { S.vista = v; if (S.p) await cargarProyecto(S.p.id); rende
 async function setEstado(e) { await sb.from("proyectos").update({ estado: e, updated_at: new Date().toISOString() }).eq("id", S.p.id); }
 
 const ACT = {
-  async enviarCodigo() { S.email = $("#lEmail").value.trim(); const { error } = await sb.auth.signInWithOtp({ email: S.email }); if (error) return toast(error.message); S.codigoEnviado = true; render(); },
+  async enviarCodigo() { S.email = $("#lEmail").value.trim(); const { error } = await sb.auth.signInWithOtp({ email: S.email, options: { emailRedirectTo: location.origin } }); if (error) return toast(error.message); S.codigoEnviado = true; render(); },
   async verificar() { const { data, error } = await sb.auth.verifyOtp({ email: S.email, token: $("#lCode").value.trim(), type: "email" }); if (error) return toast(error.message); S.user = data.user; await cargarTodo(); render(); },
   async salir() { await sb.auth.signOut(); location.reload(); },
   async nuevo() { const { data, error } = await sb.from("proyectos").insert({ titulo: "Video sin título" }).select().single(); if (error) return toast(error.message); S.p = data; await ir("personajes"); },
   crearPersonaje: () => ocupado("crear", async () => {
-    const f = $("#nFoto").files[0], nombre = $("#nNombre").value.trim();
-    let voz = $("#nVoz").value; const vozNombre = voz === "__id" ? "Voz propia" : voz; if (voz === "__id") voz = $("#nVozId").value.trim();
-    if (!f || !nombre || !voz) throw new Error("Pon foto, nombre y voz");
-    const foto_path = await subir(f, "fotos");
-    const { data, error } = await sb.from("personajes").insert({ nombre, voz_id: voz, voz_nombre: vozNombre, foto_path, descripcion: $("#nDesc").value.trim() || null }).select().single();
+    const nombre = $("#nNombre").value.trim();
+    const fs = [...$("#nFoto").files].slice(0, 3); const voz = $("#nVoz").value;
+    if (!fs.length || !nombre || !voz) throw new Error("Pon al menos una foto, nombre y voz");
+    const paths = []; for (const x of fs) paths.push(await subir(x, "fotos"));
+    const { data, error } = await sb.from("personajes").insert({ nombre, voz_id: voz, voz_nombre: voz, foto_path: paths[0], fotos: paths.slice(1), descripcion: $("#nDesc").value.trim() || null }).select().single();
     if (error) throw new Error(error.code === "23505" ? "Ese nombre o esa voz ya la usa otro personaje" : error.message);
+    ["nFoto", "nNombre", "nDesc"].forEach((id) => { const e = document.getElementById(id); if (e) e.value = ""; });
     await cargarTodo(); render(); toast("Personaje creado. Generando su hoja PS2…");
     await api("hoja", { personaje_id: data.id }); await cargarTodo();
     if (S.p && !enReparto(data.id)) await toggle(data.id);
+  }),
+  escuchar: () => ocupado("escuchar", async () => {
+    const v = $("#nVoz").value; S.muestras = S.muestras || {};
+    if (!S.muestras[v]) S.muestras[v] = (await api("muestra", { voz: v })).url;
+    const a = new Audio(S.muestras[v]); await a.play();
   }),
   ideas: () => ocupado("ideas", async () => { S.ideas = (await api("ideas", { contexto: $("#gIdea")?.value || "" })).ideas; }),
   guion: () => ocupado("guion", async () => {
@@ -375,7 +381,6 @@ document.addEventListener("click", async (e) => {
 });
 document.addEventListener("input", (e) => {
   if (e.target.id === "gDur") $("#gDurL").textContent = e.target.value + " s";
-  if (e.target.id === "nVoz") $("#nVozIdW").hidden = e.target.value !== "__id";
 });
 document.addEventListener("change", async (e) => {
   const l = e.target.dataset.lado;
