@@ -387,7 +387,7 @@ const ACT = {
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(parts, { type: mime })); a.download = `${S.p.titulo || "video"} subtitulado.${mime.includes("mp4") ? "mp4" : "webm"}`; document.body.appendChild(a); a.click(); a.remove(); toast("Listo, se descargó con subtítulos");
   }),
   agregarLinea() { leerLineas(); S.lineas.push({ personaje_id: S.reparto[0]?.personaje_id, emocion: "", texto: "" }); render(); },
-  guardarLineas: () => ocupado("guardar", guardarLineas),
+  guardarLineas: () => { leerLineas(); return ocupado("guardar", async () => { await guardarLineas(); toast("Guion guardado"); }); },
   escenario: () => ocupado("esc", async () => {
     const lugar = $("#eLugar").value.trim(); if (!lugar) throw new Error("Describe el lugar");
     let referencia_path = S.p.referencia_path; const f = S.ref; if (f) referencia_path = await subir(f, "referencias");
@@ -412,7 +412,9 @@ async function vigilar() {
 function leerLineas() {
   S.lineas = S.lineas.map((l, k) => ({ ...l, personaje_id: document.querySelector(`[data-lp="${k}"]`)?.value ?? l.personaje_id, emocion: document.querySelector(`[data-le="${k}"]`)?.value ?? l.emocion, texto: document.querySelector(`[data-lt="${k}"]`)?.value ?? l.texto, accion: document.querySelector(`[data-la="${k}"]`)?.value ?? l.accion, pausa_seg: Number(document.querySelector(`[data-lpau="${k}"]`)?.value ?? l.pausa_seg ?? 0) }));
 }
-async function guardarLineas() {
+function guardarLineas() { leerLineas(); const snap = S.lineas.map((l) => ({ ...l })); window.__gl = (window.__gl || Promise.resolve()).catch(() => {}).then(() => guardarLineas0(snap)); return window.__gl; }
+async function guardarLineas0(snap) {
+  S.lineas = snap;
   leerLineas();
   const filas = S.lineas.filter((l) => String(l.texto || "").trim() || String(l.accion || "").trim()).map((l, i) => ({ proyecto_id: S.p.id, orden: i, personaje_id: l.personaje_id, emocion: l.emocion || null, texto: String(l.texto || "").trim(), accion: (l.accion || "").trim() || null, pausa_seg: Math.max(0, Math.min(5, Number(l.pausa_seg) || 0)) }));
   await sb.from("lineas").delete().eq("proyecto_id", S.p.id);
