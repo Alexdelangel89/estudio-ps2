@@ -82,7 +82,7 @@ const EMOS = ["serious","calm","sarcastic","bored","annoyed","angry","surprised"
 const LUCES = ["Fluorescente de techo","Atardecer cálido","Noche con luz azul","Neón","Luz de día"];
 const PASOS = [["personajes","Personajes"],["guion","Guion"],["escenario","Escenario"],["maestra","Imagen maestra"],["voces","Voces"],["video","Video final"]];
 
-const S = { user:null, vista:"inicio", proyectos:[], personajes:[], p:null, reparto:[], lineas:[], urls:{}, busy:{}, ideas:[], versiones:[], gasto:0 };
+const S = { user:null, vista:"inicio", proyectos:[], personajes:[], p:null, reparto:[], lineas:[], urls:{}, busy:{}, ideas:[], versiones:[], gasto:0, fotos:[], ref:null };
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const lock = '<svg width="11" height="12" viewBox="0 0 11 12" aria-hidden="true"><rect x="1" y="5" width="9" height="6.5" rx="1.5" fill="currentColor"/><path d="M3 5V3.5a2.5 2.5 0 0 1 5 0V5" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>';
@@ -171,6 +171,18 @@ function encabezado(n, titulo, sub, siguiente, label, deshab = false) {
   return `<div class="top"><div><div class="eyebrow">PASO ${n} DE 6</div><h1>${titulo}</h1><p class="sub">${sub}</p></div>
   ${siguiente ? `<button class="pri" data-sig="${siguiente}" ${deshab ? "disabled" : ""}>${label} →</button>` : ""}</div>`;
 }
+// Las fotos elegidas viven en memoria: redibujar la pantalla vacía el input de archivos.
+function vFotos() {
+  if (!S.fotos.length) return `<p class="note">0 de 3 fotos. Puedes elegirlas juntas o una por una: se van sumando.</p>`;
+  return `<div class="row">${S.fotos.map((f, i) => `<span style="display:inline-flex;flex-direction:column;gap:4px;align-items:center"><img src="${f.url}" alt="Foto ${i + 1}" style="width:72px;height:72px;object-fit:cover;border-radius:10px"><button type="button" data-qf="${i}" style="height:28px">Quitar</button></span>`).join("")}</div><p class="note">${S.fotos.length} de 3 fotos.</p>`;
+}
+function agregarFotos(files) {
+  for (const file of files) {
+    if (S.fotos.some((f) => f.file.name === file.name && f.file.size === file.size && f.file.lastModified === file.lastModified)) continue;
+    if (S.fotos.length >= 3) { toast("Máximo 3 fotos; quita una para cambiarla"); break; }
+    S.fotos.push({ file, url: URL.createObjectURL(file) });
+  }
+}
 function vPersonajes() {
   const usados = new Set(S.personajes.map((x) => x.voz_id));
   const libres = VOCES.filter((v) => !usados.has(v));
@@ -192,6 +204,7 @@ function vPersonajes() {
   </section>
   <section class="card"><h2>Crear personaje nuevo</h2>
     <label>Fotos de referencia (1 a 3 de la misma persona: una de cuerpo completo y una de la cara)<input type="file" id="nFoto" accept="image/*" multiple></label>
+    ${vFotos()}
     <label>Nombre<input id="nNombre" placeholder="Ej. Alex"></label>
     <label>Voz fija (48 voces; dale ▶ para oírla antes de elegir)<div class="row"><select id="nVoz" style="flex:1">${GRUPOS.map((g) => `<optgroup label="${g}">${libres.filter((v) => VCAT.find((x) => x[0] === v)[3] === g).map((v) => `<option value="${v}">${v} · ${GENERO[v]} · ${DESC[v]}</option>`).join("")}</optgroup>`).join("")}</select>
       <button data-act="escuchar" style="height:40px" ${S.busy.escuchar ? "disabled" : ""}>${S.busy.escuchar ? '<span class="spin"></span>' : "▶ Escuchar"}</button></div></label>
@@ -235,6 +248,7 @@ function vEscenario() {
   <div class="cols">
   <section class="card"><h2>Describe el lugar</h2>
     <label>Foto de referencia (opcional)<input type="file" id="eRef" accept="image/*"></label>
+    ${S.ref ? `<p class="note">Foto elegida: ${esc(S.ref.name)}</p>` : ""}
     ${S.urls[S.p.referencia_path] ? `<img class="media" src="${S.urls[S.p.referencia_path]}" alt="Referencia">` : ""}
     <label>¿Qué lugar es?<input id="eLugar" value="${esc(S.p.escenario_desc || "")}" placeholder="Ej. un pasillo de escuela con casilleros verdes"></label>
     <label>¿Qué pasa ahí?<input id="eAccion" placeholder="Ej. un chico le habla a una chica"></label>
@@ -288,7 +302,7 @@ function render() {
   const v = { inicio: vInicio, personajes: vPersonajes, guion: vGuion, escenario: vEscenario, maestra: vMaestra, voces: vVoces, video: vVideo }[S.vista];
   const keep = {}; document.querySelectorAll("input:not([type=file]),textarea,select").forEach((e) => e.id && (keep[e.id] = e.value));
   r.innerHTML = `<div class="app">${nav()}<main>${(S.p || S.vista === "inicio") ? v() : vInicio()}</main></div>`;
-  Object.entries(keep).forEach(([id, val]) => { const e = document.getElementById(id); if (e && !e.dataset.fresh) e.value = val; });
+  Object.entries(keep).forEach(([id, val]) => { const e = document.getElementById(id); if (e && !e.dataset.fresh && (e.tagName !== "SELECT" || [...e.options].some((o) => o.value === val))) e.value = val; });
   const d = $("#gDur"); if (d) { $("#gDurL").textContent = d.value + " s"; }
 }
 
@@ -303,12 +317,14 @@ const ACT = {
   async nuevo() { const { data, error } = await sb.from("proyectos").insert({ titulo: "Video sin título" }).select().single(); if (error) return toast(error.message); S.p = data; await ir("personajes"); },
   crearPersonaje: () => ocupado("crear", async () => {
     const nombre = $("#nNombre").value.trim();
-    const fs = [...$("#nFoto").files].slice(0, 3); const voz = $("#nVoz").value;
-    if (!fs.length || !nombre || !voz) throw new Error("Pon al menos una foto, nombre y voz");
+    const fs = S.fotos.map((f) => f.file); const voz = $("#nVoz").value;
+    const falta = [!fs.length && "la foto", !nombre && "el nombre", !voz && "la voz"].filter(Boolean);
+    if (falta.length) throw new Error("Falta " + falta.join(", "));
     const paths = []; for (const x of fs) paths.push(await subir(x, "fotos"));
     const { data, error } = await sb.from("personajes").insert({ nombre, voz_id: VOZ_ID[voz], voz_nombre: voz, foto_path: paths[0], fotos: paths.slice(1), descripcion: $("#nDesc").value.trim() || null }).select().single();
     if (error) throw new Error(error.code === "23505" ? "Ese nombre o esa voz ya la usa otro personaje" : error.message);
-    ["nFoto", "nNombre", "nDesc"].forEach((id) => { const e = document.getElementById(id); if (e) e.value = ""; });
+    S.fotos.forEach((f) => URL.revokeObjectURL(f.url)); S.fotos = [];
+    ["nNombre", "nDesc"].forEach((id) => { const e = document.getElementById(id); if (e) e.value = ""; });
     await cargarTodo(); render(); toast("Personaje creado. Generando su hoja PS2…");
     await api("hoja", { personaje_id: data.id }); await cargarTodo();
     if (S.p && !enReparto(data.id)) await toggle(data.id);
@@ -331,7 +347,7 @@ const ACT = {
   guardarLineas: () => ocupado("guardar", guardarLineas),
   escenario: () => ocupado("esc", async () => {
     const lugar = $("#eLugar").value.trim(); if (!lugar) throw new Error("Describe el lugar");
-    let referencia_path = S.p.referencia_path; const f = $("#eRef").files[0]; if (f) referencia_path = await subir(f, "referencias");
+    let referencia_path = S.p.referencia_path; const f = S.ref; if (f) referencia_path = await subir(f, "referencias");
     const r = await api("escenario", { proyecto_id: S.p.id, lugar, accion: $("#eAccion").value.trim() || undefined, luz: $("#eLuz").value, versiones: Number($("#eN").value), referencia_path });
     S.versiones = r.versiones; r.versiones.forEach((v) => (S.urls[v.path] = v.url)); await cargarProyecto(S.p.id);
   }),
@@ -378,6 +394,7 @@ document.addEventListener("click", async (e) => {
     if (d.go) { if (d.go === "inicio") { S.p = null; S.vista = "inicio"; await cargarTodo(); render(); } else await ir(d.go); }
     else if (d.act) await ACT[d.act]();
     else if (d.abrir) { await cargarProyecto(d.abrir); S.vista = S.p.estado === "listo" ? "video" : S.p.estado; render(); }
+    else if (d.qf) { URL.revokeObjectURL(S.fotos[d.qf].url); S.fotos.splice(Number(d.qf), 1); render(); }
     else if (d.toggle) await toggle(d.toggle);
     else if (d.hoja) await ocupado("hoja" + d.hoja, async () => { await api("hoja", { personaje_id: d.hoja }); await cargarTodo(); });
     else if (d.idea) { const i = S.ideas[d.idea]; $("#gIdea").value = `${i.tema}: ${i.sinopsis}`; $("#gDur").value = Math.min(30, i.duracion_seg || 18); $("#gDurL").textContent = $("#gDur").value + " s"; }
@@ -396,6 +413,8 @@ document.addEventListener("input", (e) => {
   if (e.target.id === "gDur") $("#gDurL").textContent = e.target.value + " s";
 });
 document.addEventListener("change", async (e) => {
+  if (e.target.id === "nFoto") { agregarFotos(e.target.files); render(); return; }
+  if (e.target.id === "eRef") { S.ref = e.target.files[0] || null; render(); return; }
   const l = e.target.dataset.lado;
   if (l) { await sb.from("proyecto_personajes").update({ lado: e.target.value }).eq("proyecto_id", S.p.id).eq("personaje_id", l); await cargarProyecto(S.p.id); }
 });
