@@ -327,7 +327,7 @@ function render() {
 }
 
 // ---------- acciones ----------
-async function ir(v) { S.vista = v; if (S.p) await cargarProyecto(S.p.id); render(); scrollTo(0, 0); }
+async function ir(v) { if (S.vista === "guion" && S.p && document.querySelector("[data-lt]")) { try { await guardarLineas(); } catch (e) { toast("No se guardó el guion: " + e.message); return; } } S.vista = v; if (S.p) await cargarProyecto(S.p.id); render(); scrollTo(0, 0); }
 async function setEstado(e) { await sb.from("proyectos").update({ estado: e, updated_at: new Date().toISOString() }).eq("id", S.p.id); }
 
 const ACT = {
@@ -462,6 +462,7 @@ document.addEventListener("input", (e) => {
   if (e.target.id === "gDur") $("#gDurL").textContent = e.target.value + " s";
 });
 document.addEventListener("change", async (e) => {
+  if (e.target.matches("[data-lt],[data-lp],[data-le],[data-la],[data-lpau]")) { clearTimeout(window.__autoG); window.__autoG = setTimeout(async () => { try { await guardarLineas(); toast("Guion guardado"); } catch (err) { toast("No se guardó: " + err.message); } }, 400); }
   if (e.target.id === "nFoto") { agregarFotos(e.target.files); render(); return; }
   if (e.target.id === "eRef") { S.ref = e.target.files[0] || null; render(); return; }
   const l = e.target.dataset.lado;
