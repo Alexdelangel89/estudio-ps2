@@ -274,7 +274,7 @@ function vGuion() {
       <select data-lp="${k}" aria-label="Quién habla">${S.reparto.map((r) => `<option value="${r.personaje_id}" ${r.personaje_id === l.personaje_id ? "selected" : ""}>${esc(per(r.personaje_id)?.nombre)}</option>`).join("")}</select>
       <select data-le="${k}" aria-label="Emoción"><option value="">sin emoción</option>${EMOS.map((e) => `<option ${e === l.emocion ? "selected" : ""}>${e}</option>`).join("")}</select>
       <input class="t" data-lt="${k}" value="${esc(l.texto)}" aria-label="Texto"><input data-lpau="${k}" type="number" min="0" max="5" step="0.5" value="${Number(l.pausa_seg || 0)}" title="Silencio antes de esta línea (segundos)" aria-label="Silencio antes (s)">
-      <button data-ld="${k}" aria-label="Borrar línea" style="height:40px;padding:0">✕</button><textarea class="a" data-la="${k}" rows="3" placeholder="Descripción de la toma: quién está dónde, hacia dónde mira, qué hace, qué hay en la tele" aria-label="Acción">${esc(l.accion || "")}</textarea></div>`).join("")}
+      <button data-ld="${k}" aria-label="Borrar línea" style="height:40px;padding:0">✕</button><textarea class="a" data-la="${k}" rows="3" placeholder="Descripción de la toma: quién está dónde, hacia dónde mira, qué hace, qué se ve del lugar" aria-label="Acción">${esc(l.accion || "")}</textarea></div>`).join("")}
     <div class="row"><button data-act="agregarLinea" style="height:38px">+ Agregar línea</button>
       <button class="pri" data-act="guardarLineas" style="height:38px" ${S.busy.guardar ? "disabled" : ""}>Guardar cambios</button>
       <span class="note">Solo pueden hablar: ${S.reparto.map((r) => esc(per(r.personaje_id)?.nombre)).join(", ")}</span></div>
@@ -317,7 +317,7 @@ function vMaestra() {
     ${!plan && tomas.length ? '<p class="note">Este video tiene tomas del método anterior. Escribe las descripciones para hacerlo con el nuevo.</p>' : ""}
   </section>
   ${(plan ? tomas : []).map((t, i) => { const l = i ? S.lineas[t.orden] : null; const bloqueada = i > 0 && !tomas[0].path; return `<section class="card">
-    <h2>${i === 0 ? "Toma base (fija lugares, muebles y tele)" : "Toma " + i + " · " + esc(per(l?.personaje_id)?.nombre || "")}</h2>
+    <h2>${i === 0 ? "Toma base (fija el lugar y la posición de cada quien)" : "Toma " + i + " · " + esc(per(l?.personaje_id)?.nombre || "")}</h2>
     ${l ? `<p class="note">${String(l.texto || "").trim() ? "Dice: “" + esc(l.texto) + "”" : "(sin diálogo)"}${l.accion ? "<br>Tu acotación: " + esc(l.accion) : ""}</p>` : ""}
     <p class="note">Salen: ${esc((t.quien || []).join(" y ") || "nadie")}</p>
     <label>Descripción de la toma (corrígela antes de generar)<textarea id="desc-${i}" data-desc="${i}" rows="5">${esc(S.desc[claveDesc(i)] ?? t.desc)}</textarea></label>
