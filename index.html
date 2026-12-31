@@ -288,8 +288,8 @@ function vEscenario() {
     <label>Foto de referencia (opcional)<input type="file" id="eRef" accept="image/*"></label>
     ${S.ref ? `<p class="note">Foto elegida: ${esc(S.ref.name)}</p>` : ""}
     ${S.urls[S.p.referencia_path] ? `<img class="media" src="${S.urls[S.p.referencia_path]}" alt="Referencia">` : ""}
-    <label>¿Qué lugar es?<input id="eLugar" value="${esc(S.p.escenario_desc || "")}" placeholder="Ej. un pasillo de escuela con casilleros verdes"></label>
-    <label>¿Qué pasa ahí?<input id="eAccion" value="${esc(S.reparto.map((r) => per(r.personaje_id)?.nombre).filter(Boolean).join(", ") + (S.p.titulo ? " en la escena: " + S.p.titulo : " conversan"))}"></label>
+    <label>¿Qué lugar es?<textarea id="eLugar" rows="7" placeholder="Ej. un pasillo de escuela con casilleros verdes">${esc(S.p.escenario_desc || "")}</textarea></label>
+    <label>¿Qué pasa ahí?<input id="eAccion" value="${S.reparto.length > 1 ? ["", "", "dos", "tres", "cuatro"][S.reparto.length] || "varias" : "una"} ${S.reparto.length > 1 ? "personas conversan" : "persona está ahí"}"></label>
     <label>Luz<select id="eLuz">${LUCES.map((l) => `<option ${l === S.p.luz ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     <label>Versiones<select id="eN"><option selected>1</option><option>2</option><option>3</option><option>4</option></select></label>
     <label>¿Quieres cambiar algo? Escríbelo aquí y se aplica al generar (opcional)<textarea id="ajEsc" rows="2" placeholder="Ej. más oscuro, con ventanas, sin refrigerador"></textarea></label>
