@@ -308,7 +308,7 @@ function vMaestra() {
   const viejo = plan && planViejo();
   const completas = tomas.length > 0 && tomas.every((t) => t.path);
   S.desc = S.desc || {};
-  return `${encabezado(4, "Imágenes maestras", "Primero lees y corriges la descripción de cada toma. Solo después se paga la imagen.", "voces", "Aprobar y pasar a voces", !completas || viejo)}
+  return `${encabezado(4, "Imágenes maestras", "Primero apruebas la imagen base de cada entorno; de ahí salen todas las tomas. Siempre lees y corriges la descripción antes de pagar.", "voces", "Aprobar y pasar a voces", !completas || viejo)}
   <section class="card">
     <div class="row">${S.reparto.map((r) => `<span class="chip" style="color:var(--ink);background:var(--side);border-color:var(--line)">${esc(per(r.personaje_id)?.nombre)} · ${esc(r.lado || "")}</span>`).join("")}</div>
     <label>Formato del video<select id="fmt">${[["4:3", "Horizontal 4:3 (PS2 clásico)"], ["16:9", "Horizontal de cine 16:9"], ["1:1", "Cuadrado 1:1"], ["9:16", "Vertical 9:16 (celular)"]].map(([v, t]) => `<option value="${v}" ${(S.p.formato || "4:3") === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
@@ -316,13 +316,14 @@ function vMaestra() {
     ${viejo ? '<p class="warn" style="padding:8px 10px">El guion cambió después de planear las tomas. Vuelve a escribir las descripciones.</p>' : ""}
     ${!plan && tomas.length ? '<p class="note">Este video tiene tomas del método anterior. Escribe las descripciones para hacerlo con el nuevo.</p>' : ""}
   </section>
-  ${(plan ? tomas : []).map((t, i) => { const l = i ? S.lineas[t.orden] : null; const bloqueada = i > 0 && !tomas[0].path; return `<section class="card">
-    <h2>${i === 0 ? "Toma base (fija el lugar y la posición de cada quien)" : "Toma " + i + " · " + esc(per(l?.personaje_id)?.nombre || "")}</h2>
+  ${(plan ? tomas : []).map((t, i) => { const l = t.k === "plano" ? S.lineas[t.orden] : null; const esBase = t.k === "base"; const base = tomas.find((z) => z.k === "base" && (z.ent ?? 1) === (t.ent ?? 1)); const nBases = tomas.filter((z) => z.k === "base").length; const bloqueada = !esBase && !base?.path; return `<section class="card">
+    <h2>${esBase ? "Entorno " + (t.ent ?? 1) + (t.nombre ? " · " + esc(t.nombre) : "") + " (imagen base)" : "Toma " + (t.orden + 1) + " · " + esc(per(l?.personaje_id)?.nombre || "")}</h2>
     ${l ? `<p class="note">${String(l.texto || "").trim() ? "Dice: “" + esc(l.texto) + "”" : "(sin diálogo)"}${l.accion ? "<br>Tu acotación: " + esc(l.accion) : ""}</p>` : ""}
+    ${esBase ? `<p class="note">De esta imagen salen las tomas: ${tomas.filter((z) => z.k === "plano" && (z.ent ?? 1) === (t.ent ?? 1)).map((z) => z.orden + 1).join(", ") || "ninguna"}</p>` : nBases > 1 ? `<p class="note">Entorno ${t.ent ?? 1}${base?.nombre ? " · " + esc(base.nombre) : ""}</p>` : ""}
     <p class="note">Salen: ${esc((t.quien || []).join(" y ") || "nadie")}</p>
     <label>Descripción de la toma (corrígela antes de generar)<textarea id="desc-${i}" data-desc="${i}" rows="5">${esc(S.desc[claveDesc(i)] ?? t.desc)}</textarea></label>
     ${t.path && S.urls[t.path] ? `<img class="media" src="${S.urls[t.path]}" alt="Toma ${i}" style="max-width:520px"><button data-ver="${S.urls[t.path]}" style="min-height:34px">🔍 Ver en grande</button>` : ""}
-    <div class="row"><button class="${t.path ? "sec" : "pri"}" data-toma="${i}" ${S.busy.toma || bloqueada || viejo ? "disabled" : ""}>${S.busy.toma === true && S.tomaEn === i ? '<span class="spin"></span> Generando…' : t.path ? "↻ Rehacer con esta descripción · $0.08" : "Aprobar descripción y generar · $0.08"}</button>${bloqueada ? '<span class="note">Primero genera la toma base.</span>' : ""}</div>
+    <div class="row"><button class="${t.path ? "sec" : "pri"}" data-toma="${i}" ${S.busy.toma || bloqueada || viejo ? "disabled" : ""}>${S.busy.toma === true && S.tomaEn === i ? '<span class="spin"></span> Generando…' : t.path ? "↻ Rehacer con esta descripción · $0.08" : "Aprobar descripción y generar · $0.08"}</button>${bloqueada ? '<span class="note">Primero genera la imagen base de su entorno.</span>' : ""}</div>
   </section>`; }).join("")}`;
 }
 function vVoces() {
