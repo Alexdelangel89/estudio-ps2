@@ -579,11 +579,21 @@ function guardarLineas() { leerLineas(); const snap = S.lineas.map((l) => ({ ...
 async function guardarLineas0(snap) {
   S.lineas = snap;
   leerLineas();
-  const filas = S.lineas.filter((l) => String(l.texto || "").trim() || String(l.accion || "").trim()).map((l, i) => ({ proyecto_id: S.p.id, orden: i, personaje_id: l.personaje_id, emocion: l.emocion || null, texto: String(l.texto || "").trim(), accion: (l.accion || "").trim() || null, pausa_seg: Math.max(0, Math.min(5, Number(l.pausa_seg) || 0)) }));
-  await sb.from("lineas").delete().eq("proyecto_id", S.p.id);
-  if (filas.length) { const { error } = await sb.from("lineas").insert(filas); if (error) throw new Error(error.message); }
-  await sb.from("proyectos").update({ audio_path: null, updated_at: new Date().toISOString() }).eq("id", S.p.id);
-  const keepL = S.lineas; await cargarProyecto(S.p.id); toast("Guion guardado"); S.lineas = keepL;
+  const nuevas = S.lineas.filter((l) => String(l.texto || "").trim() || String(l.accion || "").trim()).map((l, i) => ({ id: l.id || crypto.randomUUID(), proyecto_id: S.p.id, orden: i, personaje_id: l.personaje_id, emocion: l.emocion || null, texto: String(l.texto || "").trim(), accion: (l.accion || "").trim() || null, pausa_seg: Math.max(0, Math.min(5, Number(l.pausa_seg) || 0)) }));
+  const { data: antes, error: eAntes } = await sb.from("lineas").select("*").eq("proyecto_id", S.p.id).order("orden");
+  if (eAntes) throw new Error(eAntes.message);
+  const voz = (l) => JSON.stringify([l.personaje_id, l.emocion || null, l.texto || ""]);
+  const todo = (l) => JSON.stringify([voz(l), l.accion || null, Number(l.pausa_seg || 0)]);
+  const igual = antes.length === nuevas.length && antes.every((x, i) => x.id === nuevas[i].id && todo(x) === todo(nuevas[i]));
+  if (igual) return;
+  // lo ya pagado (voz y escena) se conserva en cada línea que no cambió
+  const filas = nuevas.map((n) => { const x = antes.find((z) => z.id === n.id); const v = x && voz(x) === voz(n); const e = x && todo(x) === todo(n); return { ...n, voz_path: v ? x.voz_path : null, voz_dur: v ? x.voz_dur : null, t_ini: v ? x.t_ini : null, t_fin: v ? x.t_fin : null, esc_path: e ? x.esc_path : null, esc_gen: e ? x.esc_gen : null, esc_dur: e ? x.esc_dur : null, cut_ini: e ? x.cut_ini : null, cut_fin: e ? x.cut_fin : null }; });
+  const mismasVoces = antes.map(voz).join() === nuevas.map(voz).join() && antes.every((x, i) => Number(x.pausa_seg || 0) === nuevas[i].pausa_seg);
+  const { error: eDel } = await sb.from("lineas").delete().eq("proyecto_id", S.p.id);
+  if (eDel) throw new Error(eDel.message);
+  if (filas.length) { const { error } = await sb.from("lineas").insert(filas); if (error) { if (antes.length) await sb.from("lineas").insert(antes); throw new Error(error.message); } }
+  await sb.from("proyectos").update({ ...(mismasVoces ? {} : { audio_path: null }), updated_at: new Date().toISOString() }).eq("id", S.p.id);
+  const keepL = S.lineas.map((l) => { if (!l.id) { const n = nuevas.find((z) => z.texto === String(l.texto || "").trim() && z.personaje_id === l.personaje_id && !S.lineas.some((q) => q.id === z.id)); if (n) l.id = n.id; } return l; }); await cargarProyecto(S.p.id); toast("Guion guardado"); S.lineas = keepL;
 }
 async function toggle(id) {
   if (enReparto(id)) {
