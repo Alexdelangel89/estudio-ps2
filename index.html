@@ -234,6 +234,7 @@ function vPersonajes() {
         <button data-toggle="${x.id}" class="${on ? "" : "pri"}" style="height:36px;flex:1">${on ? "Quitar" : "Agregar"}</button>
         ${!x.hoja_path ? `<button data-hoja="${x.id}" style="height:36px;flex:1" ${S.busy["hoja" + x.id] ? "disabled" : ""}>${S.busy["hoja" + x.id] ? '<span class="spin"></span>' : "Generar hoja"}</button>` : `<button data-hoja="${x.id}" style="height:36px" title="Rehacer hoja" aria-label="Rehacer hoja" ${S.busy["hoja" + x.id] ? "disabled" : ""}>${S.busy["hoja" + x.id] ? '<span class="spin"></span>' : "↻"}</button>`}
       </div>
+      <button data-elimper="${x.id}" style="height:34px;font-size:13px" ${S.busy["elim" + x.id] ? "disabled" : ""}>${S.busy["elim" + x.id] ? '<span class="spin"></span>' : "🗑 Eliminar personaje"}</button>
       ${on ? `<label>Lado en pantalla (izquierda o derecha; se respeta en todas las tomas)<select data-lado="${x.id}">${["izquierda","derecha","centro"].map((l) => `<option ${l === lado ? "selected" : ""}>${l}</option>`).join("")}</select></label>` : ""}
       </div></div>`; }).join("")}</div>` : `<p class="note">Crea tu primer personaje a la derecha.</p>`}
     <div class="note">${lock} Cada personaje tiene una sola voz para siempre; ninguna voz se repite entre personajes.</div>
@@ -596,6 +597,20 @@ async function guardarLineas0(snap) {
   await sb.from("proyectos").update({ ...(mismasVoces ? {} : { audio_path: null }), updated_at: new Date().toISOString() }).eq("id", S.p.id);
   const keepL = S.lineas.map((l) => { if (!l.id) { const n = nuevas.find((z) => z.texto === String(l.texto || "").trim() && z.personaje_id === l.personaje_id && !S.lineas.some((q) => q.id === z.id)); if (n) l.id = n.id; } return l; }); await cargarProyecto(S.p.id); toast("Guion guardado"); S.lineas = keepL;
 }
+async function eliminarPersonaje(id) {
+  const x = per(id); if (!x) return;
+  const [{ data: rel, error: e1 }, { data: li, error: e2 }] = await Promise.all([sb.from("proyecto_personajes").select("proyecto_id").eq("personaje_id", id), sb.from("lineas").select("proyecto_id").eq("personaje_id", id)]);
+  if (e1 || e2) throw new Error((e1 || e2).message);
+  const usados = [...new Set([...rel, ...li].map((r) => r.proyecto_id))].map((p) => S.proyectos.find((z) => z.id === p)?.titulo || "Video sin título");
+  if (usados.length) throw new Error(`${x.nombre} sale en: ${usados.join(", ")}. Quítalo primero de ${usados.length > 1 ? "esos videos" : "ese video"} para poder eliminarlo.`);
+  if (!confirm(`¿Eliminar a ${x.nombre} para siempre? Se borra su ficha y su hoja PS2, y su voz queda libre. No se puede deshacer.`)) return;
+  // el gasto ya hecho se conserva en el total
+  const { error: e3 } = await sb.from("generaciones").update({ personaje_id: null }).eq("personaje_id", id);
+  if (e3) throw new Error(e3.message);
+  const { data: borrado, error } = await sb.from("personajes").delete().eq("id", id).select("id");
+  if (error || !borrado?.length) throw new Error(error?.message || "No se pudo eliminar");
+  await cargarTodo(); toast(x.nombre + " eliminado");
+}
 async function toggle(id) {
   if (enReparto(id)) {
     const { error } = await sb.from("proyecto_personajes").delete().eq("proyecto_id", S.p.id).eq("personaje_id", id);
@@ -623,6 +638,7 @@ document.addEventListener("click", async (e) => {
     else if (d.abrir) { await cargarProyecto(d.abrir); S.vista = S.p.estado === "listo" ? "video" : S.p.estado; render(); }
     else if (d.qf) { URL.revokeObjectURL(S.fotos[d.qf].url); S.fotos.splice(Number(d.qf), 1); render(); }
     else if (d.toggle) await toggle(d.toggle);
+    else if (d.elimper) await ocupado("elim" + d.elimper, () => eliminarPersonaje(d.elimper));
     else if (d.vcut) verCorte(d.vcut);
     else if (d.escena) await ocupado("esc" + d.escena, async () => { const r = await api("escena", { proyecto_id: S.p.id, linea_id: d.escena, toma: $("#tsel-" + d.escena)?.value || undefined, ajuste: $("#aj-" + d.escena)?.value.trim() || undefined }); S.escPend = { ...(S.escPend || {}), [d.escena]: r.generacion_id }; toast("Escena en proceso: " + r.duracion_seg + " s, toma " + r.toma + ", $" + r.costo_estimado_usd); clearTimeout(vigilarEsc.t); vigilarEsc.t = setTimeout(vigilarEsc, 10000); });
     else if (d.toma) { const i = Number(d.toma); const desc = $("#desc-" + i)?.value.trim(); S.tomaEn = i; await ocupado("toma", async () => { await api("toma", { proyecto_id: S.p.id, i, desc }); delete S.desc[claveDesc(i)]; await cargarProyecto(S.p.id); await cargarTodo(); }); }
