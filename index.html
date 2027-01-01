@@ -107,6 +107,35 @@ function sonEscena(l) {
   const efs = (S.p?.sonidos?.efectos || []).map((e, i) => ({ e, i })).filter((z) => z.e.linea_id === l.id);
   return efs.length ? `<div style="background:var(--side);border-radius:10px;padding:10px 14px;display:flex;flex-direction:column;gap:8px"><b style="font-size:14px">Sonido agregado a esta escena</b>${efs.map(({ e, i }) => filaSon(i, !e.off, esc(e.prompt || "efecto"), e.path) + `<div class="row" style="gap:8px"><input id="sonT-${esc(e.path.slice(-16, -4))}" placeholder="¿Qué quieres que se oiga? (opcional)" style="flex:1 1 220px;height:36px"><button data-sonre="${i}" style="height:36px" ${S.busy["son" + e.path] ? "disabled" : ""}>${S.busy["son" + e.path] ? '<span class="spin"></span> Rehaciendo…' : "↻ Rehacer solo este · < $0.01"}</button></div>`).join("")}</div>` : "";
 }
+// Mide cada sonido y lo deja a un nivel que se oye: ambiente por debajo de la voz, efectos a la par.
+const NIV = {};
+const esAmb = (p) => { const x = S.p?.sonidos || {}; return p === x.ambiente || p === x.ambiente2; };
+function ganancia(chs, sr, amb) {
+  const n = chs[0].length, w = Math.max(1, Math.round(sr * 0.2)); let pico = 0, suma = 0, maxV = 0, v = 0;
+  for (let i = 0; i < n; i++) { let q = 0; for (const c of chs) { const a = Math.abs(c[i]); if (a > pico) pico = a; q += c[i] * c[i]; } q /= chs.length; suma += q; v += q; if ((i + 1) % w === 0 || i === n - 1) { if (v / w > maxV) maxV = v / w; v = 0; } }
+  const nivel = Math.sqrt(amb ? suma / n : maxV); if (!(pico > 1e-5) || !(nivel > 0)) return 1;
+  const g = Math.min((amb ? 0.05 : 0.11) / nivel, 0.89 / pico); return amb ? g : Math.max(1, g);
+}
+function aWav(chs, sr, g) {
+  const n = chs[0].length, k = chs.length, b = new ArrayBuffer(44 + n * k * 2), d = new DataView(b); const t = (o, x) => [...x].forEach((c, i) => d.setUint8(o + i, c.charCodeAt(0)));
+  t(0, "RIFF"); d.setUint32(4, 36 + n * k * 2, true); t(8, "WAVEfmt "); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, k, true); d.setUint32(24, sr, true); d.setUint32(28, sr * k * 2, true); d.setUint16(32, k * 2, true); d.setUint16(34, 16, true); t(36, "data"); d.setUint32(40, n * k * 2, true);
+  let o = 44; for (let i = 0; i < n; i++) for (const c of chs) { d.setInt16(o, Math.max(-1, Math.min(1, c[i] * g)) * 32767, true); o += 2; }
+  return new Blob([b], { type: "audio/wav" });
+}
+function nivelar(p) {
+  if (!p || !S.urls[p]) return Promise.resolve(null);
+  return NIV[p] ||= (async () => { const res = await fetch(S.urls[p]); if (!res.ok) throw new Error("audio " + res.status); const buf = await new OfflineAudioContext(1, 44100, 44100).decodeAudioData(await res.arrayBuffer()); const chs = Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i)); return URL.createObjectURL(aWav(chs, buf.sampleRate, ganancia(chs, buf.sampleRate, esAmb(p)))); })().catch(() => { delete NIV[p]; return S.urls[p]; });
+}
+// Al darle play al video de una escena suenan también sus sonidos prendidos.
+const EV = { id: null, els: [], tms: [] };
+function pararEV() { EV.id = null; EV.tms.forEach(clearTimeout); EV.els.forEach((a) => a.pause()); EV.tms = []; EV.els = []; }
+async function sonarEscena(v) {
+  pararEV(); const id = v.id.slice(3), x = sonActivos(); if (!x) return; const turno = EV.id = {};
+  const pon = async (p, vol, loop, t) => { const u = await nivelar(p); if (!u || EV.id !== turno || v.paused) return; const a = new Audio(u); a.loop = loop; a.volume = vol; EV.els.push(a); if (loop) return a.play().catch(() => {}); const falta = t - v.currentTime; if (falta > -0.3) EV.tms.push(setTimeout(() => a.play().catch(() => {}), Math.max(0, falta) * 1000)); };
+  pon(x.ambiente, volSon("amb"), true); pon(x.ambiente2, volSon("amb2"), true);
+  x.efectos.filter((e) => e.linea_id === id).forEach((e) => pon(e.path, Number(e.vol ?? 1), false, Number(e.t || 0)));
+}
+for (const ev of ["playing", "pause", "ended", "seeking", "waiting"]) document.addEventListener(ev, (e) => { const v = e.target; if (v?.tagName !== "VIDEO" || !v.id?.startsWith("ev-")) return; if (ev === "playing") sonarEscena(v); else pararEV(); }, true);
 function pararSonidos() { VP.srcs.forEach((x) => { try { x.stop(); } catch (e) {} }); VP.srcs = []; }
 async function bufSon(p) { if (!VP.bufs[p]) VP.bufs[p] = VP.ac.decodeAudioData(await (await fetch(S.urls[p])).arrayBuffer()); return VP.bufs[p]; }
 async function sonarDesde(v) {
@@ -417,16 +446,16 @@ async function reproducirEsc(grabar) {
   const vid = grabar ? document.createElement("video") : $("#vidE"); if (!vid) return;
   vid.crossOrigin = "anonymous"; vid.playsInline = true;
   const st = { stop: false, vid }; ESC = st;
-  const sonA = sonActivos(); const ambUrl = sonA?.ambiente && S.urls[sonA.ambiente];
+  const sonA = sonActivos(); const ambUrl = await nivelar(sonA?.ambiente);
   let amb = null;
   if (ambUrl) { amb = new Audio(); amb.crossOrigin = "anonymous"; amb.src = ambUrl; amb.loop = true; amb.volume = volSon("amb"); }
   st.amb = amb;
-  const amb2Url = sonA?.ambiente2 && S.urls[sonA.ambiente2]; let amb2 = null;
+  const amb2Url = await nivelar(sonA?.ambiente2); let amb2 = null;
   if (amb2Url) { amb2 = new Audio(); amb2.crossOrigin = "anonymous"; amb2.src = amb2Url; amb2.loop = true; amb2.volume = volSon("amb2"); }
   st.amb2 = amb2;
   let ac = null, dest = null, cv = null, cx = null, rec = null, chunks = [], raf = 0, cue = null;
-  const sfx = (sonA?.efectos || []).filter((x) => x.linea_id && S.urls[x.path]); const sfxEls = {};
-  const getSfx = (x) => { if (!sfxEls[x.path]) { const au = new Audio(); au.crossOrigin = "anonymous"; au.src = S.urls[x.path]; if (grabar) ac.createMediaElementSource(au).connect(dest); sfxEls[x.path] = au; } return sfxEls[x.path]; };
+  const sfx = (sonA?.efectos || []).filter((x) => x.linea_id && S.urls[x.path]); const sfxEls = {}; const sfxU = {}; await Promise.all(sfx.map(async (x) => { sfxU[x.path] = await nivelar(x.path); })); if (st.stop) return;
+  const getSfx = (x) => { if (!sfxEls[x.path]) { const au = new Audio(); au.crossOrigin = "anonymous"; au.src = sfxU[x.path]; if (grabar) ac.createMediaElementSource(au).connect(dest); sfxEls[x.path] = au; } return sfxEls[x.path]; };
   if (grabar) {
     ac = new AudioContext(); dest = ac.createMediaStreamDestination();
     ac.createMediaElementSource(vid).connect(dest);
@@ -665,7 +694,7 @@ document.addEventListener("click", async (e) => {
     else if (d.act) await ACT[d.act]();
     else if (d.abrir) { await cargarProyecto(d.abrir); S.vista = S.p.estado === "listo" ? "video" : S.p.estado; render(); }
     else if (d.qf) { URL.revokeObjectURL(S.fotos[d.qf].url); S.fotos.splice(Number(d.qf), 1); render(); }
-    else if (d.sonplay) { const a = window.__son; if (a) { a.pause(); window.__son = null; } if (!a || a.dataset.p !== d.sonplay) { const n = new Audio(S.urls[d.sonplay]); n.dataset.p = d.sonplay; n.volume = volSon(d.k); n.onended = () => { window.__son = null; }; window.__son = n; await n.play(); } }
+    else if (d.sonplay) { const a = window.__son; if (a) { a.pause(); window.__son = null; } if (!a || a.dataset.p !== d.sonplay) { const n = new Audio(await nivelar(d.sonplay)); n.dataset.p = d.sonplay; n.volume = volSon(d.k); n.onended = () => { window.__son = null; }; window.__son = n; await n.play(); } }
     else if (d.sonre !== undefined) { const ef = S.p.sonidos.efectos[Number(d.sonre)], path = ef.path; const campo = $("#sonT-" + path.slice(-16, -4)); const texto = campo?.value.trim() || undefined; await ocupado("son" + path, async () => { await api("sonidoEscena", { proyecto_id: S.p.id, i: Number(d.sonre), path, texto }); await cargarProyecto(S.p.id); await cargarTodo(); toast("Sonido nuevo listo, dale ▶ para oírlo"); }); }
     else if (d.sonamb) { const k = d.sonamb; const texto = $("#sonA-" + k)?.value.trim() || undefined; if (!texto && !S.p.sonidos?.[AMB[k]]) throw new Error("Escribe qué quieres que se oiga de fondo"); await ocupado("son" + k, async () => { await api("ambiente", { proyecto_id: S.p.id, cual: k === "amb2" ? 2 : 1, texto }); await cargarProyecto(S.p.id); await cargarTodo(); toast("Ambiente listo, dale ▶ para oírlo"); }); }
     else if (d.sondel) { if (!confirm("¿Quitar este sonido? Para volver a tenerlo habría que generarlo y pagarlo otra vez. Si solo no lo quieres ahora, mejor apágalo.")) return; const x = S.p.sonidos; await guardarSon(AMB[d.sondel] ? { ...x, [AMB[d.sondel]]: null, [AMB[d.sondel] + "_prompt"]: null } : { ...x, efectos: x.efectos.filter((_, i) => i !== Number(d.sondel)) }); }
