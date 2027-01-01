@@ -247,7 +247,7 @@ function vPersonajes() {
       <button data-act="escuchar" style="height:40px" ${S.busy.escuchar ? "disabled" : ""}>${S.busy.escuchar ? '<span class="spin"></span>' : "▶ Escuchar"}</button></div></label>
     <label>Descripción breve (opcional)<input id="nDesc" placeholder="Ej. chico musculoso con camiseta negra"></label>
     <button class="sec" data-act="crearPersonaje" ${S.busy.crear ? "disabled" : ""}>${S.busy.crear ? '<span class="spin"></span> Creando y generando hoja…' : "Crear y generar hoja PS2"}</button>
-    <p class="note">La hoja cuesta unos $0.16 (primero convierte tu foto a personaje PS2 y luego arma la hoja, como el curso). Revisa que la cara sea igual en todos los paneles; si no, rehazla.</p>
+    <p class="note">La hoja cuesta unos $0.10 (primero convierte tu foto a personaje PS2 y luego arma la hoja, como el curso). Revisa que la cara sea igual en todos los paneles; si no, rehazla.</p>
   </section></div>`;
 }
 function vGuion() {
@@ -294,7 +294,7 @@ function vEscenario() {
     <label>Versiones<select id="eN"><option selected>1</option><option>2</option><option>3</option><option>4</option></select></label>
     <label>¿Quieres cambiar algo? Escríbelo aquí y se aplica al generar (opcional)<textarea id="ajEsc" rows="2" placeholder="Ej. más oscuro, con ventanas, sin refrigerador"></textarea></label>
     <button class="sec" data-act="escenario" ${S.busy.esc ? "disabled" : ""}>${S.busy.esc ? '<span class="spin"></span> Generando…' : "Generar escenario"}</button>
-    <p class="note">Ya viene llenado con lo de tu guion; solo cámbialo si quieres. Genera 1 (unos $0.08) y, si no te gusta, otra. En el siguiente paso apruebas la descripción de cada toma antes de generarla.</p>
+    <p class="note">Ya viene llenado con lo de tu guion; solo cámbialo si quieres. Genera 1 (unos $0.05) y, si no te gusta, otra. En el siguiente paso apruebas la descripción de cada toma antes de generarla.</p>
   </section>
   <section class="card" style="flex:2 1 460px"><h2>Elige uno</h2>
     <div class="grid">${[...new Set([...(S.versiones || []).map((v) => v.path), S.p.escenario_path].filter(Boolean))].map((x) => `<div><button class="pick ${x === S.p.escenario_path ? "on" : ""}" data-esc="${esc(x)}"><img class="media" src="${S.urls[x] || ""}" alt="Escenario"></button><button data-ver="${S.urls[x] || ""}" style="height:34px;margin-top:6px;width:100%">🔍 Ver en grande</button></div>`).join("") || '<p class="note">Aquí aparecen las versiones.</p>'}</div>
@@ -324,7 +324,7 @@ function vMaestra() {
     <p class="note">Salen: ${esc((t.quien || []).join(" y ") || "nadie")}</p>
     <label>Descripción de la toma (corrígela antes de generar)<textarea id="desc-${i}" data-desc="${i}" rows="5">${esc(S.desc[claveDesc(i)] ?? t.desc)}</textarea></label>
     ${t.path && S.urls[t.path] ? `<img class="media" src="${S.urls[t.path]}" alt="Toma ${i}" style="max-width:520px"><button data-ver="${S.urls[t.path]}" style="min-height:34px">🔍 Ver en grande</button>` : ""}
-    <div class="row"><button class="${t.path ? "sec" : "pri"}" data-toma="${i}" ${S.busy.toma || bloqueada || viejo ? "disabled" : ""}>${S.busy.toma === true && S.tomaEn === i ? '<span class="spin"></span> Generando…' : t.path ? "↻ Rehacer con esta descripción · $0.08" : "Aprobar descripción y generar · $0.08"}</button>${bloqueada ? '<span class="note">Primero genera la imagen base de su entorno.</span>' : ""}</div>
+    <div class="row"><button class="${t.path ? "sec" : "pri"}" data-toma="${i}" ${S.busy.toma || bloqueada || viejo ? "disabled" : ""}>${S.busy.toma === true && S.tomaEn === i ? '<span class="spin"></span> Generando…' : t.path ? "↻ Rehacer con esta descripción · ≈ $0.05" : "Aprobar descripción y generar · ≈ $0.05"}</button>${bloqueada ? '<span class="note">Primero genera la imagen base de su entorno.</span>' : ""}</div>
   </section>`; }).join("")}`;
 }
 function vVoces() {
