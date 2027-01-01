@@ -92,7 +92,7 @@ function subsData() { const orden = S.reparto.map((r) => r.personaje_id); return
 function vttURL() { const c = subsData(); if (!c.length) return ""; const f = (n) => new Date(n * 1000).toISOString().substr(11, 12); const body = "WEBVTT\n\n" + c.map((x, i) => `${i + 1}\n${f(x.a)} --> ${f(x.b)}\n<c.k${x.k}>${x.text}</c>`).join("\n\n"); return URL.createObjectURL(new Blob([body], { type: "text/vtt" })); }
 const VP = { ac: null, bufs: {}, srcs: [] };
 function sonActivos() { const x = S.p?.sonidos; return x ? { ...x, ambiente: x.ambiente_off ? null : x.ambiente, efectos: (x.efectos || []).filter((e) => !e.off) } : null; }
-async function guardarSon(n) { pararEsc(); const { error } = await sb.from("proyectos").update({ sonidos: n }).eq("id", S.p.id); if (error) throw new Error(error.message); S.p.sonidos = n; render(); }
+async function guardarSon(n) { pararEsc(); const antes = S.p.sonidos, id = S.p.id; S.p.sonidos = n; render(); const { error } = await sb.from("proyectos").update({ sonidos: n }).eq("id", id); if (error) { if (S.p?.id === id) { S.p.sonidos = antes; render(); } throw new Error(error.message); } }
 function sonHTML() {
   const x = S.p?.sonidos; if (!x || (!x.ambiente && !(x.efectos || []).length)) return "";
   const efs = x.efectos || []; const prendidos = (x.ambiente && !x.ambiente_off ? 1 : 0) + efs.filter((e) => !e.off).length;
