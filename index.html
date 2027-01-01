@@ -91,10 +91,18 @@ function colorIdx(pid) { const usados = {}; const lista = S.reparto.map((r) => r
 function subsData() { const orden = S.reparto.map((r) => r.personaje_id); return (S.lineas || []).filter((l) => l.t_fin != null && l.t_ini != null).map((l) => ({ a: Number(l.t_ini), b: Number(l.t_fin), text: l.texto, k: colorIdx(l.personaje_id) })); }
 function vttURL() { const c = subsData(); if (!c.length) return ""; const f = (n) => new Date(n * 1000).toISOString().substr(11, 12); const body = "WEBVTT\n\n" + c.map((x, i) => `${i + 1}\n${f(x.a)} --> ${f(x.b)}\n<c.k${x.k}>${x.text}</c>`).join("\n\n"); return URL.createObjectURL(new Blob([body], { type: "text/vtt" })); }
 const VP = { ac: null, bufs: {}, srcs: [] };
+function sonActivos() { const x = S.p?.sonidos; return x ? { ...x, ambiente: x.ambiente_off ? null : x.ambiente, efectos: (x.efectos || []).filter((e) => !e.off) } : null; }
+async function guardarSon(n) { pararEsc(); const { error } = await sb.from("proyectos").update({ sonidos: n }).eq("id", S.p.id); if (error) throw new Error(error.message); S.p.sonidos = n; render(); }
+function sonHTML() {
+  const x = S.p?.sonidos; if (!x || (!x.ambiente && !(x.efectos || []).length)) return "";
+  const efs = x.efectos || []; const prendidos = (x.ambiente && !x.ambiente_off ? 1 : 0) + efs.filter((e) => !e.off).length;
+  const fila = (k, on, txt, path) => `<div class="row" style="gap:8px;flex-wrap:nowrap"><input type="checkbox" data-son="${k}" ${on ? "checked" : ""} style="width:auto" aria-label="Prender o apagar"><span style="flex:1;font-size:14px;${on ? "" : "opacity:.5"}">${txt}</span><button data-sonplay="${esc(path)}" style="height:32px;padding:0 10px" aria-label="Escuchar">▶</button><button data-sondel="${k}" style="height:32px;padding:0 10px" aria-label="Quitar">🗑</button></div>`;
+  return `<div style="background:var(--side);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px"><div class="row" style="justify-content:space-between"><b style="font-size:14px">Sonidos agregados al video unido</b><button data-act="sonTodos" class="${prendidos ? "pri" : ""}" style="height:34px">${prendidos ? "Apagar todos" : "Prender todos"}</button></div><p class="note" style="margin:0">${prendidos ? "Apágalos y el video unido queda solo con el audio de tus escenas." : "Todos apagados: el video unido lleva solo el audio de tus escenas."}</p>${x.ambiente ? fila("amb", !x.ambiente_off, "Ambiente" + (x.ambiente_prompt ? " · " + esc(x.ambiente_prompt) : ""), x.ambiente) : ""}${efs.map((e, i) => { const n = S.lineas.findIndex((l) => l.id === e.linea_id); return fila(i, !e.off, (n >= 0 ? "Escena " + (n + 1) : "Sin escena") + " · " + esc(e.prompt || "efecto"), e.path); }).join("")}</div>`;
+}
 function pararSonidos() { VP.srcs.forEach((x) => { try { x.stop(); } catch (e) {} }); VP.srcs = []; }
 async function bufSon(p) { if (!VP.bufs[p]) VP.bufs[p] = VP.ac.decodeAudioData(await (await fetch(S.urls[p])).arrayBuffer()); return VP.bufs[p]; }
 async function sonarDesde(v) {
-  const son = S.p?.sonidos; if (!son) return; VP.ac = VP.ac || new AudioContext(); await VP.ac.resume(); pararSonidos();
+  const son = sonActivos(); if (!son) return; VP.ac = VP.ac || new AudioContext(); await VP.ac.resume(); pararSonidos();
   const t = v.currentTime, t0 = VP.ac.currentTime;
   if (son.ambiente && S.urls[son.ambiente]) { const b = await bufSon(son.ambiente); const x = VP.ac.createBufferSource(); x.buffer = b; x.loop = true; const g = VP.ac.createGain(); g.gain.value = 0.35; x.connect(g); g.connect(VP.ac.destination); x.start(t0, t % b.duration); VP.srcs.push(x); }
   for (const e of son.efectos || []) { if (!S.urls[e.path]) continue; const b = await bufSon(e.path); const x = VP.ac.createBufferSource(); x.buffer = b; const g = VP.ac.createGain(); g.gain.value = 0.9; x.connect(g); g.connect(VP.ac.destination); const d = Number(e.t) - t; if (d >= 0) x.start(t0 + d); else if (-d < b.duration) x.start(t0, -d); else continue; VP.srcs.push(x); }
@@ -366,7 +374,7 @@ function vVideo() {
 }
 function autoFin(l, i) { const habla = String(l.texto || "").trim(); const a = Math.min(1.5, Number(l.pausa_seg || 0)); const D = Number(l.esc_dur || durEsc(l, i)); return habla && i !== S.lineas.length - 1 ? Math.min(D, a + Number(l.voz_dur || 0) + 0.4) : D; }
 function trimHTML(l, i) { const D = Number(l.esc_dur || durEsc(l, i)); const ini = Number(l.cut_ini ?? 0); const fin = Math.min(D, Number(l.cut_fin ?? autoFin(l, i))); return `<div class="trim" data-dur="${D}"><div class="trimbar"><div class="trimsel" style="left:${ini / D * 100}%;right:${100 - fin / D * 100}%"></div></div><input type="range" class="tr-a" min="0" max="${D}" step="0.05" value="${ini}" data-tra="${l.id}"><input type="range" class="tr-b" min="0" max="${D}" step="0.05" value="${fin}" data-trb="${l.id}"></div><div class="row" style="align-items:center"><span class="note" id="tl-${l.id}">✂ Inicio ${ini.toFixed(2)} s · Fin ${fin.toFixed(2)} s · queda ${(fin - ini).toFixed(2)} s</span><button class="sec" data-vcut="${l.id}" style="height:30px">▶ Ver recortada</button></div>`; }
-function stripHTML(hechas) { const lin = hechas.map((l) => { const i = S.lineas.indexOf(l); const D = Number(l.esc_dur || durEsc(l, i)); const x = Number(l.cut_ini ?? 0), y = Math.min(D, Number(l.cut_fin ?? autoFin(l, i))); return { n: i + 1, d: Math.max(0.1, y - x) }; }); const tot = lin.reduce((n, z) => n + z.d, 0); return `<p class="note">Video final con tus cortes: ${tot.toFixed(1)} s</p><div class="row" style="align-items:center"><button class="sec" data-act="sonidos" ${S.busy.sonidos ? "disabled" : ""}>${S.busy.sonidos ? '<span class="spin"></span> Generando sonidos…' : (S.p.sonidos?.efectos?.some((x) => x.linea_id) ? "Rehacer sonidos" : "Generar sonidos (ambiente, microondas, taza, pasos…)") + " · ≈ $0.06"}</button><span class="note">${S.p.sonidos?.efectos?.some((x) => x.linea_id) ? "Ambiente + " + S.p.sonidos.efectos.length + " efectos listos: " + S.p.sonidos.efectos.map((x) => esc(x.prompt)).join(" · ") : "Todavía no hay efectos por escena"}</span></div>`; }
+function stripHTML(hechas) { const lin = hechas.map((l) => { const i = S.lineas.indexOf(l); const D = Number(l.esc_dur || durEsc(l, i)); const x = Number(l.cut_ini ?? 0), y = Math.min(D, Number(l.cut_fin ?? autoFin(l, i))); return { n: i + 1, d: Math.max(0.1, y - x) }; }); const tot = lin.reduce((n, z) => n + z.d, 0); return `<p class="note">Video final con tus cortes: ${tot.toFixed(1)} s</p><div class="row" style="align-items:center"><button class="sec" data-act="sonidos" ${S.busy.sonidos ? "disabled" : ""}>${S.busy.sonidos ? '<span class="spin"></span> Generando sonidos…' : (S.p.sonidos?.efectos?.some((x) => x.linea_id) ? "Rehacer sonidos" : "Generar sonidos (ambiente, microondas, taza, pasos…)") + " · ≈ $0.06"}</button></div>${sonHTML()}`; }
 document.addEventListener("input", (e) => {
   if (e.target.dataset.desc !== undefined) (S.desc = S.desc || {})[claveDesc(e.target.dataset.desc)] = e.target.value;
   const t = e.target; const id = t.dataset?.tra || t.dataset?.trb; if (!id) return;
@@ -395,12 +403,12 @@ async function reproducirEsc(grabar) {
   const vid = grabar ? document.createElement("video") : $("#vidE"); if (!vid) return;
   vid.crossOrigin = "anonymous"; vid.playsInline = true;
   const st = { stop: false, vid }; ESC = st;
-  const ambUrl = S.p.sonidos?.ambiente && S.urls[S.p.sonidos.ambiente];
+  const sonA = sonActivos(); const ambUrl = sonA?.ambiente && S.urls[sonA.ambiente];
   let amb = null;
   if (ambUrl) { amb = new Audio(); amb.crossOrigin = "anonymous"; amb.src = ambUrl; amb.loop = true; amb.volume = 0.5; }
   st.amb = amb;
   let ac = null, dest = null, cv = null, cx = null, rec = null, chunks = [], raf = 0, cue = null;
-  const sfx = (S.p.sonidos?.efectos || []).filter((x) => x.linea_id && S.urls[x.path]); const sfxEls = {};
+  const sfx = (sonA?.efectos || []).filter((x) => x.linea_id && S.urls[x.path]); const sfxEls = {};
   const getSfx = (x) => { if (!sfxEls[x.path]) { const au = new Audio(); au.crossOrigin = "anonymous"; au.src = S.urls[x.path]; if (grabar) ac.createMediaElementSource(au).connect(dest); sfxEls[x.path] = au; } return sfxEls[x.path]; };
   if (grabar) {
     ac = new AudioContext(); dest = ac.createMediaStreamDestination();
@@ -522,6 +530,7 @@ const ACT = {
     const t = $("#gTal").value.trim(); if (!t) throw new Error("Pega tu guion");
     await api("guion", { proyecto_id: S.p.id, guion_texto: t }); await cargarProyecto(S.p.id);
   }),
+  sonTodos: async () => { const x = S.p.sonidos; const hay = (x.ambiente && !x.ambiente_off) || (x.efectos || []).some((e) => !e.off); await guardarSon({ ...x, ambiente_off: !!hay, efectos: (x.efectos || []).map((e) => ({ ...e, off: !!hay })) }); toast(hay ? "Sonidos apagados" : "Sonidos prendidos"); },
   sonidos: () => ocupado("sonidos", async () => { await api("sonidos", { proyecto_id: S.p.id, ajuste: $("#ajSon")?.value.trim() || undefined }); await cargarProyecto(S.p.id); await cargarTodo(); toast("Sonidos listos"); }),
   guardarReglas: () => ocupado("reglas", async () => {
     const r = $("#reglas").value.trim(); const { error } = await sb.from("ajustes").upsert({ owner: S.user.id, reglas: r, updated_at: new Date().toISOString() }); if (error) throw new Error(error.message); S.reglas = r; toast("Reglas guardadas");
@@ -540,7 +549,7 @@ const ACT = {
     };
     await v.play(); v.pause(); v.currentTime = 0; await new Promise((r) => v.addEventListener("seeked", r, { once: true }));
     const ac = new AudioContext(); const dest = ac.createMediaStreamDestination(); const srcV = ac.createMediaElementSource(v); srcV.connect(dest); srcV.connect(ac.destination);
-    const son = S.p.sonidos; const cargar = async (p) => ac.decodeAudioData(await (await fetch(S.urls[p])).arrayBuffer());
+    const son = sonActivos(); const cargar = async (p) => ac.decodeAudioData(await (await fetch(S.urls[p])).arrayBuffer());
     const amb = son?.ambiente && S.urls[son.ambiente] ? await cargar(son.ambiente) : null;
     const efs = []; for (const e of son?.efectos || []) { if (S.urls[e.path]) efs.push({ t: Number(e.t) || 0, b: await cargar(e.path) }); }
     dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
@@ -637,6 +646,8 @@ document.addEventListener("click", async (e) => {
     else if (d.act) await ACT[d.act]();
     else if (d.abrir) { await cargarProyecto(d.abrir); S.vista = S.p.estado === "listo" ? "video" : S.p.estado; render(); }
     else if (d.qf) { URL.revokeObjectURL(S.fotos[d.qf].url); S.fotos.splice(Number(d.qf), 1); render(); }
+    else if (d.sonplay) { const a = window.__son; if (a) { a.pause(); window.__son = null; } if (!a || a.dataset.p !== d.sonplay) { const n = new Audio(S.urls[d.sonplay]); n.dataset.p = d.sonplay; n.onended = () => { window.__son = null; }; window.__son = n; await n.play(); } }
+    else if (d.sondel) { if (!confirm("¿Quitar este sonido? Para volver a tenerlo habría que generarlo y pagarlo otra vez. Si solo no lo quieres ahora, mejor apágalo.")) return; const x = S.p.sonidos; await guardarSon(d.sondel === "amb" ? { ...x, ambiente: null } : { ...x, efectos: x.efectos.filter((_, i) => i !== Number(d.sondel)) }); }
     else if (d.toggle) await toggle(d.toggle);
     else if (d.elimper) await ocupado("elim" + d.elimper, () => eliminarPersonaje(d.elimper));
     else if (d.vcut) verCorte(d.vcut);
@@ -662,6 +673,8 @@ document.addEventListener("change", async (e) => {
   if (e.target.matches("[data-lt],[data-lp],[data-le],[data-la],[data-lpau]")) { clearTimeout(window.__autoG); window.__autoG = setTimeout(async () => { try { await guardarLineas(); toast("Guion guardado"); } catch (err) { toast("No se guardó: " + err.message); } }, 400); }
   if (e.target.id === "nFoto") { agregarFotos(e.target.files); render(); return; }
   if (e.target.id === "eRef") { S.ref = e.target.files[0] || null; render(); return; }
+  const so = e.target.dataset.son;
+  if (so !== undefined) { const x = S.p.sonidos; const on = e.target.checked; try { await guardarSon(so === "amb" ? { ...x, ambiente_off: !on } : { ...x, efectos: x.efectos.map((z, i) => i === Number(so) ? { ...z, off: !on } : z) }); } catch (err) { toast("No se guardó: " + err.message); } return; }
   const l = e.target.dataset.lado;
   if (l) { await sb.from("proyecto_personajes").update({ lado: e.target.value }).eq("proyecto_id", S.p.id).eq("personaje_id", l); await cargarProyecto(S.p.id); }
 });
