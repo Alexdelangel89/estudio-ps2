@@ -91,13 +91,21 @@ function colorIdx(pid) { const usados = {}; const lista = S.reparto.map((r) => r
 function subsData() { const orden = S.reparto.map((r) => r.personaje_id); return (S.lineas || []).filter((l) => l.t_fin != null && l.t_ini != null).map((l) => ({ a: Number(l.t_ini), b: Number(l.t_fin), text: l.texto, k: colorIdx(l.personaje_id) })); }
 function vttURL() { const c = subsData(); if (!c.length) return ""; const f = (n) => new Date(n * 1000).toISOString().substr(11, 12); const body = "WEBVTT\n\n" + c.map((x, i) => `${i + 1}\n${f(x.a)} --> ${f(x.b)}\n<c.k${x.k}>${x.text}</c>`).join("\n\n"); return URL.createObjectURL(new Blob([body], { type: "text/vtt" })); }
 const VP = { ac: null, bufs: {}, srcs: [] };
-function sonActivos() { const x = S.p?.sonidos; return x ? { ...x, ambiente: x.ambiente_off ? null : x.ambiente, efectos: (x.efectos || []).filter((e) => !e.off) } : null; }
-async function guardarSon(n) { pararEsc(); const antes = S.p.sonidos, id = S.p.id; S.p.sonidos = n; render(); const { error } = await sb.from("proyectos").update({ sonidos: n }).eq("id", id); if (error) { if (S.p?.id === id) { S.p.sonidos = antes; render(); } throw new Error(error.message); } }
+function sonActivos() { const x = S.p?.sonidos; return x ? { ...x, ambiente: x.ambiente_off ? null : x.ambiente, ambiente2: x.ambiente2_off ? null : x.ambiente2, efectos: (x.efectos || []).filter((e) => !e.off) } : null; }
+async function guardarSon(n, quieto) { if (!quieto) pararEsc(); const antes = S.p.sonidos, id = S.p.id; S.p.sonidos = n; if (!quieto) render(); const { error } = await sb.from("proyectos").update({ sonidos: n }).eq("id", id); if (error) { if (S.p?.id === id) { S.p.sonidos = antes; render(); } throw new Error(error.message); } }
+const AMB = { amb: "ambiente", amb2: "ambiente2" };
+const volSon = (k) => { const x = S.p?.sonidos || {}; return Number(AMB[k] ? x[AMB[k] + "_vol"] ?? 0.5 : x.efectos?.[k]?.vol ?? 1); };
+const conSon = (k, c) => { const x = S.p.sonidos; if (!AMB[k]) return { ...x, efectos: x.efectos.map((z, i) => i === Number(k) ? { ...z, ...c } : z) }; const n = { ...x }; for (const [a, b] of Object.entries(c)) n[AMB[k] + "_" + a] = b; return n; };
+function filaSon(k, on, txt, path) { const v = Math.round(volSon(k) * 100); return `<div class="row" style="gap:8px"><input type="checkbox" data-son="${k}" ${on ? "checked" : ""} style="width:auto" aria-label="Prender o apagar"><span style="flex:1 1 220px;font-size:14px;${on ? "" : "opacity:.5"}">${txt}</span><span style="font-size:14px">🔊</span><input type="range" min="0" max="100" step="5" value="${v}" data-sonvol="${k}" style="width:130px;padding:0" aria-label="Volumen"><span class="note" data-sonpct="${k}" style="width:42px">${v}%</span><button data-sonplay="${esc(path)}" data-k="${k}" style="height:32px;padding:0 10px" aria-label="Escuchar">▶</button><button data-sondel="${k}" style="height:32px;padding:0 10px" aria-label="Quitar">🗑</button></div>`; }
 function sonHTML() {
-  const x = S.p?.sonidos; if (!x || (!x.ambiente && !(x.efectos || []).length)) return "";
-  const efs = x.efectos || []; const prendidos = (x.ambiente && !x.ambiente_off ? 1 : 0) + efs.filter((e) => !e.off).length;
-  const fila = (k, on, txt, path) => `<div class="row" style="gap:8px;flex-wrap:nowrap"><input type="checkbox" data-son="${k}" ${on ? "checked" : ""} style="width:auto" aria-label="Prender o apagar"><span style="flex:1;font-size:14px;${on ? "" : "opacity:.5"}">${txt}</span><button data-sonplay="${esc(path)}" style="height:32px;padding:0 10px" aria-label="Escuchar">▶</button><button data-sondel="${k}" style="height:32px;padding:0 10px" aria-label="Quitar">🗑</button></div>`;
-  return `<div style="background:var(--side);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px"><div class="row" style="justify-content:space-between"><b style="font-size:14px">Sonidos agregados al video unido</b><button data-act="sonTodos" class="${prendidos ? "pri" : ""}" style="height:34px">${prendidos ? "Apagar todos" : "Prender todos"}</button></div><p class="note" style="margin:0">${prendidos ? "Apágalos y el video unido queda solo con el audio de tus escenas." : "Todos apagados: el video unido lleva solo el audio de tus escenas."}</p>${x.ambiente ? fila("amb", !x.ambiente_off, "Ambiente" + (x.ambiente_prompt ? " · " + esc(x.ambiente_prompt) : ""), x.ambiente) : ""}${efs.map((e, i) => { const n = S.lineas.findIndex((l) => l.id === e.linea_id); return fila(i, !e.off, (n >= 0 ? "Escena " + (n + 1) : "Sin escena") + " · " + esc(e.prompt || "efecto"), e.path); }).join("")}</div>`;
+  const x = S.p?.sonidos; if (!x) return "";
+  const efs = x.efectos || []; const prendidos = (x.ambiente && !x.ambiente_off ? 1 : 0) + (x.ambiente2 && !x.ambiente2_off ? 1 : 0) + efs.filter((e) => !e.off).length;
+  const fila = (k, tit) => { const c = AMB[k]; const oc = S.busy["son" + k]; return (x[c] ? filaSon(k, !x[c + "_off"], `<b>${tit}</b>${x[c + "_prompt"] ? " · " + esc(x[c + "_prompt"]) : ""}`, x[c]) : "") + `<div class="row" style="gap:8px"><input id="sonA-${k}" placeholder="${x[c] ? "¿Qué quieres que se oiga? (opcional)" : "Ej. lluvia suave afuera, música lejana de una fiesta"}" style="flex:1 1 220px;height:36px"><button data-sonamb="${k}" style="height:36px" ${oc ? "disabled" : ""}>${oc ? '<span class="spin"></span> Generando…' : (x[c] ? "↻ Rehacer este ambiente" : k === "amb" ? "+ Agregar ambiente" : "+ Agregar segundo ambiente") + " · ≈ $0.04"}</button></div>`; };
+  return `<div style="background:var(--side);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between"><b style="font-size:14px">Ambiente de todo el video</b><button data-act="sonTodos" style="height:34px">${prendidos ? "Apagar todos los sonidos" : "Prender todos los sonidos"}</button></div><p class="note" style="margin:0">Suena de principio a fin. Los efectos están abajo, cada uno en su escena.</p>${fila("amb", "Ambiente 1")}${x.ambiente || x.ambiente2 ? fila("amb2", "Ambiente 2") : ""}</div>`;
+}
+function sonEscena(l) {
+  const efs = (S.p?.sonidos?.efectos || []).map((e, i) => ({ e, i })).filter((z) => z.e.linea_id === l.id);
+  return efs.length ? `<div style="background:var(--side);border-radius:10px;padding:10px 14px;display:flex;flex-direction:column;gap:8px"><b style="font-size:14px">Sonido agregado a esta escena</b>${efs.map(({ e, i }) => filaSon(i, !e.off, esc(e.prompt || "efecto"), e.path) + `<div class="row" style="gap:8px"><input id="sonT-${esc(e.path.slice(-16, -4))}" placeholder="¿Qué quieres que se oiga? (opcional)" style="flex:1 1 220px;height:36px"><button data-sonre="${i}" style="height:36px" ${S.busy["son" + e.path] ? "disabled" : ""}>${S.busy["son" + e.path] ? '<span class="spin"></span> Rehaciendo…' : "↻ Rehacer solo este · < $0.01"}</button></div>`).join("")}</div>` : "";
 }
 function pararSonidos() { VP.srcs.forEach((x) => { try { x.stop(); } catch (e) {} }); VP.srcs = []; }
 async function bufSon(p) { if (!VP.bufs[p]) VP.bufs[p] = VP.ac.decodeAudioData(await (await fetch(S.urls[p])).arrayBuffer()); return VP.bufs[p]; }
@@ -168,7 +176,7 @@ async function cargarProyecto(id) {
   const { data: rel } = await sb.from("proyecto_personajes").select("*").eq("proyecto_id", id).order("orden");
   const { data: li } = await sb.from("lineas").select("*").eq("proyecto_id", id).order("orden");
   S.p = p; S.reparto = rel ?? []; S.lineas = li ?? [];
-  await urls([p.escenario_path, p.maestra_path, p.audio_path, p.video_path, p.referencia_path, ...(Array.isArray(p.tomas) ? p.tomas.map((t) => t.path) : []), ...S.lineas.map((l) => l.esc_path), ...(p.sonidos ? [p.sonidos.ambiente, ...(p.sonidos.efectos || []).map((e) => e.path)] : [])]);
+  await urls([p.escenario_path, p.maestra_path, p.audio_path, p.video_path, p.referencia_path, ...(Array.isArray(p.tomas) ? p.tomas.map((t) => t.path) : []), ...S.lineas.map((l) => l.esc_path), ...(p.sonidos ? [p.sonidos.ambiente, p.sonidos.ambiente2, ...(p.sonidos.efectos || []).map((e) => e.path)] : [])]);
   const { data: pend } = await sb.from("generaciones").select("id").eq("proyecto_id", id).eq("tipo", "video").is("linea_id", null).in("estado", ["en_cola", "procesando"]).limit(1);
   const { data: pe } = await sb.from("generaciones").select("id,linea_id").eq("proyecto_id", id).not("linea_id", "is", null).in("estado", ["en_cola", "procesando"]);
   S.escPend = Object.fromEntries((pe || []).map((x) => [x.linea_id, x.id]));
@@ -365,7 +373,7 @@ function vVideo() {
   </section>
   ${S.lineas.map((l, i) => { const pend = S.escPend?.[l.id]; const d = durEsc(l, i); return `<section class="card"><h2>Escena ${i + 1} · ${nombre(l.personaje_id)} · ${d} s</h2>
     <p class="note">${String(l.texto || "").trim() ? "“" + esc(l.texto) + "”" : "(sin diálogo)"}${l.accion ? "<br>Acción: " + esc(l.accion) : ""}</p>
-    ${l.esc_path && S.urls[l.esc_path] ? `<video class="media" id="ev-${l.id}" controls playsinline src="${S.urls[l.esc_path]}" style="max-width:${S.p.formato === "9:16" ? 300 : 520}px"></video>${trimHTML(l, i)}` : ""}
+    ${l.esc_path && S.urls[l.esc_path] ? `<video class="media" id="ev-${l.id}" controls playsinline src="${S.urls[l.esc_path]}" style="max-width:${S.p.formato === "9:16" ? 300 : 520}px"></video>${trimHTML(l, i)}${sonEscena(l)}` : ""}
     ${pend ? `<p><span class="spin"></span> ${S.escPaso?.[l.id] === "labios" ? "Ajustando la boca a tu voz…" : "Generando escena…"} (1–3 min, puedes seguir con otras)</p>` : ""}
     <div class="row"><select id="tsel-${l.id}" style="max-width:280px"><option value="">La toma de esta línea</option>${tomas.filter((t) => t.path).map((t) => `<option value="${t.letra}">Toma ${t.letra} · ${esc((t.quien || []).join(" y "))}</option>`).join("")}</select>
     <input id="aj-${l.id}" placeholder="¿Cambiar algo de esta escena? (opcional)" style="flex:1;min-width:200px"></div>
@@ -374,9 +382,15 @@ function vVideo() {
 }
 function autoFin(l, i) { const habla = String(l.texto || "").trim(); const a = Math.min(1.5, Number(l.pausa_seg || 0)); const D = Number(l.esc_dur || durEsc(l, i)); return habla && i !== S.lineas.length - 1 ? Math.min(D, a + Number(l.voz_dur || 0) + 0.4) : D; }
 function trimHTML(l, i) { const D = Number(l.esc_dur || durEsc(l, i)); const ini = Number(l.cut_ini ?? 0); const fin = Math.min(D, Number(l.cut_fin ?? autoFin(l, i))); return `<div class="trim" data-dur="${D}"><div class="trimbar"><div class="trimsel" style="left:${ini / D * 100}%;right:${100 - fin / D * 100}%"></div></div><input type="range" class="tr-a" min="0" max="${D}" step="0.05" value="${ini}" data-tra="${l.id}"><input type="range" class="tr-b" min="0" max="${D}" step="0.05" value="${fin}" data-trb="${l.id}"></div><div class="row" style="align-items:center"><span class="note" id="tl-${l.id}">✂ Inicio ${ini.toFixed(2)} s · Fin ${fin.toFixed(2)} s · queda ${(fin - ini).toFixed(2)} s</span><button class="sec" data-vcut="${l.id}" style="height:30px">▶ Ver recortada</button></div>`; }
-function stripHTML(hechas) { const lin = hechas.map((l) => { const i = S.lineas.indexOf(l); const D = Number(l.esc_dur || durEsc(l, i)); const x = Number(l.cut_ini ?? 0), y = Math.min(D, Number(l.cut_fin ?? autoFin(l, i))); return { n: i + 1, d: Math.max(0.1, y - x) }; }); const tot = lin.reduce((n, z) => n + z.d, 0); return `<p class="note">Video final con tus cortes: ${tot.toFixed(1)} s</p><div class="row" style="align-items:center"><button class="sec" data-act="sonidos" ${S.busy.sonidos ? "disabled" : ""}>${S.busy.sonidos ? '<span class="spin"></span> Generando sonidos…' : (S.p.sonidos?.efectos?.some((x) => x.linea_id) ? "Rehacer sonidos" : "Generar sonidos (ambiente, microondas, taza, pasos…)") + " · ≈ $0.06"}</button></div>${sonHTML()}`; }
+function stripHTML(hechas) { const lin = hechas.map((l) => { const i = S.lineas.indexOf(l); const D = Number(l.esc_dur || durEsc(l, i)); const x = Number(l.cut_ini ?? 0), y = Math.min(D, Number(l.cut_fin ?? autoFin(l, i))); return { n: i + 1, d: Math.max(0.1, y - x) }; }); const tot = lin.reduce((n, z) => n + z.d, 0); return `<p class="note">Video final con tus cortes: ${tot.toFixed(1)} s</p><div class="row" style="align-items:center"><button class="sec" data-act="sonidos" ${S.busy.sonidos ? "disabled" : ""}>${S.busy.sonidos ? '<span class="spin"></span> Generando sonidos…' : (S.p.sonidos?.efectos?.some((x) => x.linea_id) ? "Rehacer sonidos" : "Generar sonidos (ambiente, microondas, taza, pasos…)") + " · ≈ $0.06 a $0.10"}</button></div>${sonHTML()}`; }
 document.addEventListener("input", (e) => {
   if (e.target.dataset.desc !== undefined) (S.desc = S.desc || {})[claveDesc(e.target.dataset.desc)] = e.target.value;
+  if (e.target.dataset?.sonvol !== undefined) {
+    const k = e.target.dataset.sonvol, v = Number(e.target.value) / 100; const pct = document.querySelector(`[data-sonpct="${k}"]`); if (pct) pct.textContent = e.target.value + "%";
+    const x = S.p.sonidos; S.p.sonidos = conSon(k, { vol: v });
+    const path = AMB[k] ? x[AMB[k]] : x.efectos[k].path; if (window.__son?.dataset.p === path) window.__son.volume = v;
+    clearTimeout(window.__volT); window.__volT = setTimeout(async () => { try { await guardarSon(S.p.sonidos, true); toast("Volumen guardado"); } catch (err) { toast("No se guardó: " + err.message); } }, 600); return;
+  }
   const t = e.target; const id = t.dataset?.tra || t.dataset?.trb; if (!id) return;
   const box = t.closest(".trim"); const a = box.querySelector(".tr-a"), b = box.querySelector(".tr-b");
   let x = Number(a.value), y = Number(b.value);
@@ -394,7 +408,7 @@ function escHechas() {
   return S.lineas.filter((l) => l.esc_path && S.urls[l.esc_path]).map((l) => { const a = Math.min(1.5, Number(l.pausa_seg || 0)); const habla = String(l.texto || "").trim(); return { url: S.urls[l.esc_path], text: habla, a, b: a + Number(l.voz_dur || 0) + 0.15, lid: l.id, ini: Number(l.cut_ini ?? 0), fin: l.cut_fin != null ? Number(l.cut_fin) : (habla && l !== ultL ? a + Number(l.voz_dur || 0) + 0.4 : Infinity), k: colorIdx(l.personaje_id) }; });
 }
 let ESC = null;
-function pararEsc() { if (ESC) { ESC.stop = true; try { ESC.amb?.pause(); ESC.vid?.pause(); } catch (_) {} } }
+function pararEsc() { if (ESC) { ESC.stop = true; try { ESC.amb?.pause(); ESC.amb2?.pause(); ESC.vid?.pause(); } catch (_) {} } }
 async function reproducirEsc(grabar) {
   pararEsc();
   const lista = escHechas(); if (!lista.length) return;
@@ -405,15 +419,19 @@ async function reproducirEsc(grabar) {
   const st = { stop: false, vid }; ESC = st;
   const sonA = sonActivos(); const ambUrl = sonA?.ambiente && S.urls[sonA.ambiente];
   let amb = null;
-  if (ambUrl) { amb = new Audio(); amb.crossOrigin = "anonymous"; amb.src = ambUrl; amb.loop = true; amb.volume = 0.5; }
+  if (ambUrl) { amb = new Audio(); amb.crossOrigin = "anonymous"; amb.src = ambUrl; amb.loop = true; amb.volume = volSon("amb"); }
   st.amb = amb;
+  const amb2Url = sonA?.ambiente2 && S.urls[sonA.ambiente2]; let amb2 = null;
+  if (amb2Url) { amb2 = new Audio(); amb2.crossOrigin = "anonymous"; amb2.src = amb2Url; amb2.loop = true; amb2.volume = volSon("amb2"); }
+  st.amb2 = amb2;
   let ac = null, dest = null, cv = null, cx = null, rec = null, chunks = [], raf = 0, cue = null;
   const sfx = (sonA?.efectos || []).filter((x) => x.linea_id && S.urls[x.path]); const sfxEls = {};
   const getSfx = (x) => { if (!sfxEls[x.path]) { const au = new Audio(); au.crossOrigin = "anonymous"; au.src = S.urls[x.path]; if (grabar) ac.createMediaElementSource(au).connect(dest); sfxEls[x.path] = au; } return sfxEls[x.path]; };
   if (grabar) {
     ac = new AudioContext(); dest = ac.createMediaStreamDestination();
     ac.createMediaElementSource(vid).connect(dest);
-    if (amb) { const gn = ac.createGain(); gn.gain.value = 0.5; ac.createMediaElementSource(amb).connect(gn).connect(dest); amb.volume = 1; }
+    if (amb) { const gn = ac.createGain(); gn.gain.value = volSon("amb"); ac.createMediaElementSource(amb).connect(gn).connect(dest); amb.volume = 1; }
+    if (amb2) { const g2 = ac.createGain(); g2.gain.value = volSon("amb2"); ac.createMediaElementSource(amb2).connect(g2).connect(dest); amb2.volume = 1; }
     await document.fonts.load('16px "Press Start 2P"').catch(() => {});
   }
   const pinta = () => {
@@ -441,12 +459,13 @@ async function reproducirEsc(grabar) {
       rec.start(250);
     }
     if (amb && amb.paused) amb.play().catch(() => {});
-    const tms = sfx.filter((x) => x.linea_id === e.lid && x.t >= e.ini && x.t < e.fin).map((x) => setTimeout(() => { if (!st.stop) { const au = getSfx(x); au.currentTime = 0; au.play().catch(() => {}); } }, Math.max(0, x.t - e.ini) * 1000));
+    if (amb2 && amb2.paused) amb2.play().catch(() => {});
+    const tms = sfx.filter((x) => x.linea_id === e.lid && x.t >= e.ini && x.t < e.fin).map((x) => setTimeout(() => { if (!st.stop) { const au = getSfx(x); au.volume = Number(x.vol ?? 1); au.currentTime = 0; au.play().catch(() => {}); } }, Math.max(0, x.t - e.ini) * 1000));
     await vid.play().catch(() => {});
     await new Promise((ok) => { const chk = setInterval(() => { if (st.stop || vid.ended || vid.currentTime >= e.fin) { clearInterval(chk); vid.pause(); ok(); } }, 100); });
     tms.forEach(clearTimeout);
   }
-  cancelAnimationFrame(raf); if (sub) sub.textContent = ""; if (amb) amb.pause();
+  cancelAnimationFrame(raf); if (sub) sub.textContent = ""; if (amb) amb.pause(); if (amb2) amb2.pause();
   if (grabar && rec) {
     await new Promise((ok) => { rec.onstop = ok; rec.stop(); });
     const blob = new Blob(chunks, { type: rec.mimeType || "video/webm" });
@@ -530,7 +549,7 @@ const ACT = {
     const t = $("#gTal").value.trim(); if (!t) throw new Error("Pega tu guion");
     await api("guion", { proyecto_id: S.p.id, guion_texto: t }); await cargarProyecto(S.p.id);
   }),
-  sonTodos: async () => { const x = S.p.sonidos; const hay = (x.ambiente && !x.ambiente_off) || (x.efectos || []).some((e) => !e.off); await guardarSon({ ...x, ambiente_off: !!hay, efectos: (x.efectos || []).map((e) => ({ ...e, off: !!hay })) }); toast(hay ? "Sonidos apagados" : "Sonidos prendidos"); },
+  sonTodos: async () => { const x = S.p.sonidos; const hay = (x.ambiente && !x.ambiente_off) || (x.ambiente2 && !x.ambiente2_off) || (x.efectos || []).some((e) => !e.off); await guardarSon({ ...x, ambiente_off: !!hay, ambiente2_off: !!hay, efectos: (x.efectos || []).map((e) => ({ ...e, off: !!hay })) }); toast(hay ? "Sonidos apagados" : "Sonidos prendidos"); },
   sonidos: () => ocupado("sonidos", async () => { await api("sonidos", { proyecto_id: S.p.id, ajuste: $("#ajSon")?.value.trim() || undefined }); await cargarProyecto(S.p.id); await cargarTodo(); toast("Sonidos listos"); }),
   guardarReglas: () => ocupado("reglas", async () => {
     const r = $("#reglas").value.trim(); const { error } = await sb.from("ajustes").upsert({ owner: S.user.id, reglas: r, updated_at: new Date().toISOString() }); if (error) throw new Error(error.message); S.reglas = r; toast("Reglas guardadas");
@@ -646,8 +665,10 @@ document.addEventListener("click", async (e) => {
     else if (d.act) await ACT[d.act]();
     else if (d.abrir) { await cargarProyecto(d.abrir); S.vista = S.p.estado === "listo" ? "video" : S.p.estado; render(); }
     else if (d.qf) { URL.revokeObjectURL(S.fotos[d.qf].url); S.fotos.splice(Number(d.qf), 1); render(); }
-    else if (d.sonplay) { const a = window.__son; if (a) { a.pause(); window.__son = null; } if (!a || a.dataset.p !== d.sonplay) { const n = new Audio(S.urls[d.sonplay]); n.dataset.p = d.sonplay; n.onended = () => { window.__son = null; }; window.__son = n; await n.play(); } }
-    else if (d.sondel) { if (!confirm("¿Quitar este sonido? Para volver a tenerlo habría que generarlo y pagarlo otra vez. Si solo no lo quieres ahora, mejor apágalo.")) return; const x = S.p.sonidos; await guardarSon(d.sondel === "amb" ? { ...x, ambiente: null } : { ...x, efectos: x.efectos.filter((_, i) => i !== Number(d.sondel)) }); }
+    else if (d.sonplay) { const a = window.__son; if (a) { a.pause(); window.__son = null; } if (!a || a.dataset.p !== d.sonplay) { const n = new Audio(S.urls[d.sonplay]); n.dataset.p = d.sonplay; n.volume = volSon(d.k); n.onended = () => { window.__son = null; }; window.__son = n; await n.play(); } }
+    else if (d.sonre !== undefined) { const ef = S.p.sonidos.efectos[Number(d.sonre)], path = ef.path; const campo = $("#sonT-" + path.slice(-16, -4)); const texto = campo?.value.trim() || undefined; await ocupado("son" + path, async () => { await api("sonidoEscena", { proyecto_id: S.p.id, i: Number(d.sonre), path, texto }); await cargarProyecto(S.p.id); await cargarTodo(); toast("Sonido nuevo listo, dale ▶ para oírlo"); }); }
+    else if (d.sonamb) { const k = d.sonamb; const texto = $("#sonA-" + k)?.value.trim() || undefined; if (!texto && !S.p.sonidos?.[AMB[k]]) throw new Error("Escribe qué quieres que se oiga de fondo"); await ocupado("son" + k, async () => { await api("ambiente", { proyecto_id: S.p.id, cual: k === "amb2" ? 2 : 1, texto }); await cargarProyecto(S.p.id); await cargarTodo(); toast("Ambiente listo, dale ▶ para oírlo"); }); }
+    else if (d.sondel) { if (!confirm("¿Quitar este sonido? Para volver a tenerlo habría que generarlo y pagarlo otra vez. Si solo no lo quieres ahora, mejor apágalo.")) return; const x = S.p.sonidos; await guardarSon(AMB[d.sondel] ? { ...x, [AMB[d.sondel]]: null, [AMB[d.sondel] + "_prompt"]: null } : { ...x, efectos: x.efectos.filter((_, i) => i !== Number(d.sondel)) }); }
     else if (d.toggle) await toggle(d.toggle);
     else if (d.elimper) await ocupado("elim" + d.elimper, () => eliminarPersonaje(d.elimper));
     else if (d.vcut) verCorte(d.vcut);
@@ -674,7 +695,7 @@ document.addEventListener("change", async (e) => {
   if (e.target.id === "nFoto") { agregarFotos(e.target.files); render(); return; }
   if (e.target.id === "eRef") { S.ref = e.target.files[0] || null; render(); return; }
   const so = e.target.dataset.son;
-  if (so !== undefined) { const x = S.p.sonidos; const on = e.target.checked; try { await guardarSon(so === "amb" ? { ...x, ambiente_off: !on } : { ...x, efectos: x.efectos.map((z, i) => i === Number(so) ? { ...z, off: !on } : z) }); } catch (err) { toast("No se guardó: " + err.message); } return; }
+  if (so !== undefined) { const x = S.p.sonidos; const on = e.target.checked; try { await guardarSon(conSon(so, { off: !on })); } catch (err) { toast("No se guardó: " + err.message); } return; }
   const l = e.target.dataset.lado;
   if (l) { await sb.from("proyecto_personajes").update({ lado: e.target.value }).eq("proyecto_id", S.p.id).eq("personaje_id", l); await cargarProyecto(S.p.id); }
 });
