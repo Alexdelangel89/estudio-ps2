@@ -549,9 +549,11 @@ async function reproducirEsc(grabar) {
     raf = requestAnimationFrame(pinta);
   };
   raf = requestAnimationFrame(pinta);
+  // Al grabar, primero se bajan todas las escenas: así no hay cuadros congelados entre una y otra.
+  const locales = {}; if (grabar) await Promise.all([...new Set(lista.map((e) => e.url))].map(async (u) => { try { const r = await fetch(u); if (r.ok) locales[u] = URL.createObjectURL(await r.blob()); } catch (_) {} }));
   for (const e of lista) {
     if (st.stop) break;
-    cue = e; vid.src = e.url;
+    cue = e; vid.src = locales[e.url] || e.url;
     await new Promise((ok) => { vid.oncanplay = ok; vid.onerror = ok; vid.load(); });
     if (e.ini > 0) { vid.currentTime = e.ini; await new Promise((ok) => { vid.onseeked = ok; setTimeout(ok, 1500); }); }
     if (grabar && !rec) {
@@ -571,6 +573,7 @@ async function reproducirEsc(grabar) {
     tms.forEach(clearTimeout);
   }
   cancelAnimationFrame(raf); if (sub) sub.textContent = ""; if (amb) amb.pause(); if (amb2) amb2.pause(); if (mus) mus.pause();
+  if (!grabar || !rec) Object.values(locales).forEach((u) => URL.revokeObjectURL(u)); else setTimeout(() => Object.values(locales).forEach((u) => URL.revokeObjectURL(u)), 5000);
   if (grabar && rec) {
     await new Promise((ok) => { rec.onstop = ok; rec.stop(); });
     const blob = new Blob(chunks, { type: rec.mimeType || "video/webm" });
