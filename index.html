@@ -101,8 +101,8 @@ function filaSon(k, on, txt, path) { const v = Math.round(volSon(k) * 100); retu
 function musHTML() {
   if (!S.musica) return `<label style="font-size:14px">Canción fija de todos los videos (mp3)<input type="file" id="musFile" accept="audio/mpeg"></label>`;
   if (!S.urls[S.musica]) return "";
-  const on = S.p?.sonidos?.musica_off === false, v = Math.round(volSon("mus") * 100);
-  return `<div class="row" style="gap:8px;background:var(--side);border-radius:10px;padding:12px 14px"><input type="checkbox" data-son="mus" ${on ? "checked" : ""} style="width:auto" aria-label="Prender o apagar la música"><span style="flex:1 1 220px;font-size:14px;${on ? "" : "opacity:.5"}"><b>Tu archivo de música</b> · Still Love You (Slowed) · solo para oír y descargar, no se publica</span><span style="font-size:14px">🔊</span><input type="range" min="0" max="100" step="5" value="${v}" data-sonvol="mus" style="width:180px;padding:0" aria-label="Volumen de la música"><span class="note" data-sonpct="mus" style="width:42px">${v}%</span><button data-sonplay="${esc(S.musica)}" data-k="mus" style="height:32px;padding:0 10px" aria-label="Escuchar la música">▶</button></div>`;
+  const on = !S.p?.sonidos?.musica_off, v = Math.round(volSon("mus") * 100);
+  return `<div class="row" style="gap:8px;background:var(--side);border-radius:10px;padding:12px 14px"><input type="checkbox" data-son="mus" ${on ? "checked" : ""} style="width:auto" aria-label="Prender o apagar la música"><span style="flex:1 1 220px;font-size:14px;${on ? "" : "opacity:.5"}"><b>Música de este video</b> · Still Love You (Slowed)</span><span style="font-size:14px">🔊</span><input type="range" min="0" max="100" step="5" value="${v}" data-sonvol="mus" style="width:180px;padding:0" aria-label="Volumen de la música"><span class="note" data-sonpct="mus" style="width:42px">${v}%</span><button data-sonplay="${esc(S.musica)}" data-k="mus" style="height:32px;padding:0 10px" aria-label="Escuchar la música">▶</button></div>`;
 }
 function sonHTML() {
   const x = S.p?.sonidos; if (!x || !(x.ambiente || x.ambiente2 || x.efectos?.length)) return "";
@@ -436,29 +436,47 @@ function vVideo() {
 }
 // ---------- Paso 7: publicar en Instagram ----------
 const pub = () => S.p.publicacion || {};
-function firmaVideo() { const t = JSON.stringify([S.p.formato, Object.fromEntries(Object.entries(S.p.sonidos || {}).filter(([k]) => !k.startsWith("musica_"))), "v2", S.lineas.map((l) => [l.esc_path, l.cut_ini, l.cut_fin])]); let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(36); }
+function firmaVideo() { const t = JSON.stringify([S.p.formato, Object.fromEntries(Object.entries(S.p.sonidos || {}).filter(([k]) => !k.startsWith("musica_"))), modoMus() === "propia" ? "propia" + volSon("mus") : "v2", S.lineas.map((l) => [l.esc_path, l.cut_ini, l.cut_fin])]); let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(36); }
 async function guardarPub(c, quieto) { const id = S.p.id, n = { ...pub(), ...c }; S.p.publicacion = n; if (!quieto) render(); const { error } = await sb.from("proyectos").update({ publicacion: n }).eq("id", id); if (error) throw new Error(error.message); }
 const minSeg = (ms) => { const t = Math.round(Number(ms || 0) / 1000); return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"); };
+const modoMus = () => pub().musica || (pub().cancion ? "ig" : "propia");
+function listaCanHTML() {
+  const l = S.canciones; if (S.canBusca) return '<p class="note"><span class="spin"></span> Buscando…</p>'; if (!l) return ""; if (!l.length) return '<p class="note">Instagram no presta ninguna con ese nombre. Prueba con otra palabra o con el artista.</p>';
+  return l.map((x, i) => `<div class="row" style="gap:10px;padding:4px 0"><span style="flex:1 1 220px;font-size:14px"><b>${esc(x.titulo || "Audio original")}</b> · ${esc(x.artista || "")}${x.ms ? " · " + minSeg(x.ms) : ""}${x.original ? " · audio original" : ""}</span>${botonCan(x)}<button class="sec" data-canusa="${i}">Usar</button></div>`).join("");
+}
+const botonCan = (x) => x.prev ? `<button data-canplay="${esc(x.prev)}" data-canid="${esc(x.id)}" aria-label="Escuchar o pausar" style="min-width:44px">${CAN.id === x.id ? "⏸" : "▶"}</button>` : '<span class="note">sin muestra</span>';
+const CAN = { a: null, id: null };
+function pintaCan() { document.querySelectorAll("[data-canid]").forEach((b) => (b.textContent = b.dataset.canid === CAN.id ? "⏸" : "▶")); }
+function pararCan() { const a = CAN.a; CAN.a = null; CAN.id = null; if (a) { a.onended = null; a.pause(); a.removeAttribute("src"); a.load(); } pintaCan(); }
+function tocarCan(id, url) { const misma = CAN.id === id; pararCan(); if (misma) return; $("#pubVid")?.pause(); const a = new Audio(url); if (id === "propia") a.volume = volSon("mus"); CAN.a = a; CAN.id = id; a.onended = () => { if (CAN.a === a) pararCan(); }; pintaCan(); a.play().catch((e) => { if (CAN.a === a) { pararCan(); if (e.name !== "AbortError") toast("No se pudo oír esa muestra"); } }); }
+async function buscarCan(q) {
+  const n = (buscarCan.n = (buscarCan.n || 0) + 1); const pinta = () => { const e = $("#canLista"); if (e) e.innerHTML = listaCanHTML(); };
+  pararCan(); S.canBusca = true; pinta();
+  try { const r = await api("canciones", { q: q || undefined }); if (n !== buscarCan.n) return; S.canciones = r.canciones; } catch (e) { if (n !== buscarCan.n) return; S.canciones = null; toast(e.message, 8000); }
+  S.canBusca = false; pinta();
+}
 function cancionHTML(ig) {
-  const c = pub().cancion, lista = S.canciones || []; if (!ig.username) return '<section class="card"><h2>2. Música de Instagram</h2><p class="note">Se activa al conectar Instagram, abajo.</p></section>';
+  const c = pub().cancion, modo = modoMus();
   const barra = (k, tit, v) => `<label style="font-size:14px">${tit} <span id="cv-${k}">${v}%</span><input type="range" min="0" max="100" step="5" value="${v}" data-canvol="${k}" style="max-width:420px;padding:0"></label>`;
-  return `<section class="card"><h2>2. Música de Instagram</h2>
-    ${c ? `<div class="row" style="background:var(--side);border-radius:10px;padding:12px 14px"><span style="flex:1 1 220px;font-size:14px"><b>${esc(c.titulo)}</b> · ${esc(c.artista || "")}</span>${c.prev ? `<button data-canplay="${esc(c.prev)}" aria-label="Escuchar">▶</button>` : ""}<button data-act="quitarCancion">Quitar</button></div>${barra("vol", "Volumen de la canción:", Number(c.vol ?? 30))}${barra("volVideo", "Volumen de tu video:", Number(c.volVideo ?? 100))}` : '<p class="note">Sin canción. Búscala por nombre o deja vacío para ver las que están en tendencia.</p>'}
-    <div class="row"><input id="canQ" placeholder="Nombre de la canción o artista" style="flex:1;min-width:220px"><button class="sec" data-act="buscarCancion" ${S.busy.buscarCancion ? "disabled" : ""}>${S.busy.buscarCancion ? '<span class="spin"></span> Buscando…' : "Buscar en Instagram"}</button></div>
-    ${S.canciones && !lista.length ? '<p class="note">Instagram no devolvió ninguna con ese nombre. Solo presta las canciones que autoriza para otras herramientas.</p>' : ""}
-    ${lista.map((x, i) => `<div class="row" style="gap:10px"><span style="flex:1 1 220px;font-size:14px"><b>${esc(x.titulo)}</b> · ${esc(x.artista || "")} · ${minSeg(x.ms)}</span>${x.prev ? `<button data-canplay="${esc(x.prev)}" aria-label="Escuchar">▶</button>` : '<span class="note">sin muestra</span>'}<button class="sec" data-canusa="${i}">Usar</button></div>`).join("")}
-  </section>`;
+  const op = (m, t) => `<button class="${modo === m ? "pri" : "sec"}" data-canmodo="${m}" aria-pressed="${modo === m}">${t}</button>`;
+  const v = Math.round(volSon("mus") * 100);
+  const cuerpo = modo === "nada" ? '<p class="note">El video sale solo con voces y sonidos.</p>'
+    : modo === "propia" ? `<div class="row" style="background:var(--side);border-radius:10px;padding:12px 14px"><span style="flex:1 1 220px;font-size:14px"><b>Still Love You (Slowed)</b> · desde el 1:17</span><span style="font-size:14px">🔊</span><input type="range" min="0" max="100" step="5" value="${v}" data-sonvol="mus" style="width:180px;padding:0" aria-label="Volumen de tu canción"><span class="note" data-sonpct="mus" style="width:42px">${v}%</span>${S.musica && S.urls[S.musica] ? botonCan({ id: "propia", prev: S.urls[S.musica] }) : ""}</div><p class="note">Va pegada al video. Instagram puede silenciarlo si no tienes los derechos.</p>`
+    : !ig.username ? '<p class="note">Se activa al conectar Instagram, abajo.</p>'
+    : `${c ? `<div class="row" style="background:var(--side);border-radius:10px;padding:12px 14px"><span style="flex:1 1 220px;font-size:14px"><b>${esc(c.titulo || "Audio original")}</b> · ${esc(c.artista || "")}</span>${botonCan(c)}<button data-act="quitarCancion">Quitar</button></div>${barra("vol", "Volumen de la canción:", Number(c.vol ?? 30))}${barra("volVideo", "Volumen de tu video:", Number(c.volVideo ?? 100))}` : ""}
+    <input id="canQ" type="search" autocomplete="off" placeholder="Escribe una canción o artista…" aria-label="Buscar canción en Instagram"><div id="canLista">${listaCanHTML()}</div>`;
+  return `<section class="card"><h2>2. Música</h2><div class="row">${op("propia", "Mi canción")}${op("ig", "Buscar en Instagram")}${op("nada", "Sin música")}</div>${cuerpo}</section>`;
 }
 const MIX = { a: null };
 function pararMix() { if (MIX.a) { MIX.a.pause(); MIX.a = null; } }
-for (const ev of ["playing", "pause", "ended", "seeking", "waiting"]) document.addEventListener(ev, (e) => { const v = e.target; if (v?.id !== "pubVid") return; pararMix(); const c = pub().cancion; v.volume = c ? Number(c.volVideo ?? 100) / 100 : 1; if (ev !== "playing" || !c?.prev) return; const a = MIX.a = new Audio(c.prev); a.volume = Number(c.vol ?? 30) / 100; a.currentTime = v.currentTime; a.play().catch(() => {}); }, true);
+for (const ev of ["playing", "pause", "ended", "seeking", "waiting"]) document.addEventListener(ev, (e) => { const v = e.target; if (v?.id !== "pubVid") return; pararMix(); if (ev === "playing") pararCan(); const c = pub().cancion; v.volume = c ? Number(c.volVideo ?? 100) / 100 : 1; if (ev !== "playing" || !c?.prev) return; const a = MIX.a = new Audio(c.prev); a.volume = Number(c.vol ?? 30) / 100; a.currentTime = v.currentTime; a.play().catch(() => {}); }, true);
 function vPublicar() {
   const x = pub(), hechas = escHechas().length, faltan = S.lineas.length - hechas; const url = x.video && S.urls[x.video]; const cambio = url && x.firma !== firmaVideo(); const copy = S.copyEd?.[S.p.id] ?? x.copy ?? ""; const ig = S.ig || {}; const dur = Number(x.dur || 0); const ya = x.estado === "publicado", subiendo = x.estado === "subiendo" || x.estado === "publicando";
-  const falta = faltan ? "Faltan escenas en el paso 6" : !url ? "Primero prepara el video" : cambio ? "El video cambió: prepáralo otra vez" : !copy.trim() ? "Falta el copy" : !ig.username ? "Falta conectar Instagram" : "";
+  const falta = faltan ? "Faltan escenas en el paso 6" : !url ? "Primero prepara el video" : cambio ? "El video cambió: prepáralo otra vez" : modoMus() === "ig" && !x.cancion ? "Elige una canción o cambia a otra opción de música" : !copy.trim() ? "Falta el copy" : !ig.username ? "Falta conectar Instagram" : "";
   return `${encabezado(7, "Publicar en Instagram", "Prepara el video, genera el copy, revísalo y publícalo.", null)}
   <section class="card"><h2>1. Video</h2>
-    <div class="row"><button class="${url && !cambio ? "sec" : "pri"}" data-act="prepararVid" ${S.busy.prepararVid || faltan ? "disabled" : ""}>${S.busy.prepararVid ? `<span class="spin"></span> <span id="pvTxt">${esc(S.pvTxt || "Armando el video…")}</span>` : url ? "↻ Preparar otra vez · $0" : "Preparar el video · $0"}</button><span class="note">${S.busy.prepararVid ? "No cierres ni cambies de pestaña hasta que termine." : "Une tus escenas con voces, sonidos y subtítulos, sin música. Tarda lo que dura el video."}</span></div>
-    ${faltan ? `<p class="note">Faltan ${faltan} escenas por generar en el paso 6.</p>` : ""}${cambio && !S.busy.prepararVid ? '<p class="warn" style="padding:8px 10px">El video cambió. Prepáralo otra vez para que se publique como está ahora.</p>' : ""}
+    <div class="row"><button class="${url && !cambio ? "sec" : "pri"}" data-act="prepararVid" ${S.busy.prepararVid || faltan ? "disabled" : ""}>${S.busy.prepararVid ? `<span class="spin"></span> <span id="pvTxt">${esc(S.pvTxt || "Armando el video…")}</span>` : url ? "↻ Preparar otra vez · $0" : "Preparar el video · $0"}</button><span class="note">${S.busy.prepararVid ? "No cierres ni cambies de pestaña hasta que termine." : "Une tus escenas con voces, sonidos, subtítulos y tu canción si la elegiste. Tarda lo que dura el video."}</span></div>
+    ${faltan ? `<p class="note">Faltan ${faltan} escenas por generar en el paso 6.</p>` : ""}${cambio && !S.busy.prepararVid ? '<p class="warn" style="padding:8px 10px">Cambiaste el video o la música. Prepáralo otra vez para que se publique con ese cambio.</p>' : ""}
   </section>
   ${cancionHTML(ig)}
   <section class="card"><h2>3. Copy</h2>
@@ -488,6 +506,7 @@ async function convertirIG(blob) {
   return { blob: new Blob([target.buffer], { type: "video/mp4" }), dur: await input.computeDuration() };
 }
 document.addEventListener("input", (e) => {
+  if (e.target.id === "canQ") { const q = e.target.value.trim(); clearTimeout(window.__cqT); window.__cqT = setTimeout(() => buscarCan(q), 350); return; }
   if (e.target.dataset.canvol) { const k = e.target.dataset.canvol, v = Number(e.target.value), id = S.p.id; $("#cv-" + k).textContent = v + "%"; const c = { ...pub().cancion, [k]: v }; S.p.publicacion = { ...pub(), cancion: c }; if (k === "vol" && MIX.a) MIX.a.volume = v / 100; if (k === "volVideo" && $("#pubVid")) $("#pubVid").volume = v / 100; clearTimeout(window.__cvT); window.__cvT = setTimeout(() => { if (S.p?.id === id) guardarPub({ cancion: pub().cancion }, true).then(() => toast("Volumen guardado")).catch((er) => toast("No se guardó: " + er.message)); }, 600); return; }
   if (e.target.id === "pubCopy") { (S.copyEd = S.copyEd || {})[S.p.id] = e.target.value; const t = $("#pubTxt"); if (t) t.textContent = e.target.value; clearTimeout(window.__cpT); const id = S.p.id, v = e.target.value; window.__cpT = setTimeout(() => { if (S.p?.id === id) guardarPub({ copy: v }, true).catch((er) => toast("No se guardó: " + er.message)); }, 700); }
   if (e.target.id === "pubPort") { const v = Number(e.target.value), vid = $("#pubVid"); if (vid) { vid.pause(); vid.currentTime = v / 1000; } $("#pubPortL").textContent = "Portada: segundo " + (v / 1000).toFixed(1); clearTimeout(window.__poT); const id = S.p.id; window.__poT = setTimeout(() => { if (S.p?.id === id) guardarPub({ portada: v }, true).catch((er) => toast("No se guardó: " + er.message)); }, 500); }
@@ -502,8 +521,8 @@ document.addEventListener("input", (e) => {
   if (e.target.dataset?.sonvol !== undefined) {
     const k = e.target.dataset.sonvol, v = Number(e.target.value) / 100; const pct = document.querySelector(`[data-sonpct="${k}"]`); if (pct) pct.textContent = e.target.value + "%";
     const x = S.p.sonidos; S.p.sonidos = conSon(k, { vol: v });
-    const path = k === "mus" ? S.musica : AMB[k] ? x[AMB[k]] : x.efectos[k].path; if (k === "mus" && ESC?.mus && !ESC.grabando) ESC.mus.volume = v; if (window.__son?.dataset.p === path) window.__son.volume = v;
-    clearTimeout(window.__volT); window.__volT = setTimeout(async () => { try { await guardarSon(S.p.sonidos, true); toast("Volumen guardado"); } catch (err) { toast("No se guardó: " + err.message); } }, 600); return;
+    const path = k === "mus" ? S.musica : AMB[k] ? x[AMB[k]] : x.efectos[k].path; if (k === "mus" && ESC?.mus && !ESC.grabando) ESC.mus.volume = v; if (k === "mus" && CAN.id === "propia" && CAN.a) CAN.a.volume = v; if (window.__son?.dataset.p === path) window.__son.volume = v;
+    clearTimeout(window.__volT); window.__volT = setTimeout(async () => { try { await guardarSon(S.p.sonidos, true); toast("Volumen guardado"); if (S.vista === "publicar" && !S.busy.prepararVid) render(); } catch (err) { toast("No se guardó: " + err.message); } }, 600); return;
   }
   const t = e.target; const id = t.dataset?.tra || t.dataset?.trb; if (!id) return;
   const box = t.closest(".trim"); const a = box.querySelector(".tr-a"), b = box.querySelector(".tr-b");
@@ -538,7 +557,7 @@ async function reproducirEsc(grabar) {
   const amb2Url = await nivelar(sonA?.ambiente2); let amb2 = null;
   if (amb2Url) { amb2 = new Audio(); amb2.crossOrigin = "anonymous"; amb2.src = amb2Url; amb2.loop = true; amb2.volume = volSon("amb2"); }
   st.amb2 = amb2;
-  const musUrl = grabar === "blob" || S.p.sonidos?.musica_off !== false ? null : await nivelar(S.musica); let mus = null, gMus = null;
+  const musUrl = (grabar === "blob" ? modoMus() !== "propia" : S.p.sonidos?.musica_off) ? null : await nivelar(S.musica); let mus = null, gMus = null;
   if (musUrl) { mus = new Audio(); mus.crossOrigin = "anonymous"; mus.src = musUrl; mus.loop = true; mus.volume = volSon("mus"); }
   st.mus = mus; if (st.stop) return;
   let ac = null, dest = null, cv = null, cx = null, rec = null, chunks = [], raf = 0, cue = null;
@@ -632,7 +651,7 @@ function render() {
 
 // ---------- acciones ----------
 async function cargarIG() { if (S.ig?.username) return; try { S.ig = await api("igEstado"); if (S.vista === "publicar") render(); } catch (_) {} }
-async function ir(v) { if (S.vista === "guion" && S.p && document.querySelector("[data-lt]")) { try { await guardarLineas(); } catch (e) { toast("No se guardó el guion: " + e.message); return; } } S.vista = v; if (S.p) await cargarProyecto(S.p.id); render(); if (v === "publicar") cargarIG(); scrollTo(0, 0); }
+async function ir(v) { pararCan(); pararMix(); if (S.vista === "guion" && S.p && document.querySelector("[data-lt]")) { try { await guardarLineas(); } catch (e) { toast("No se guardó el guion: " + e.message); return; } } S.vista = v; if (S.p) await cargarProyecto(S.p.id); render(); if (v === "publicar") cargarIG(); scrollTo(0, 0); }
 async function setEstado(e) { await sb.from("proyectos").update({ estado: e, updated_at: new Date().toISOString() }).eq("id", S.p.id); }
 
 const ACT = {
@@ -648,11 +667,11 @@ const ACT = {
     await guardarPub({ video, firma, dur, portada, ...(pub().estado === "publicado" ? {} : { estado: null, error: null, contenedor: null }) }); if (viejo && viejo !== video && viejo.startsWith(S.user.id + "/publicar/")) sb.storage.from("medios").remove([viejo]).catch(() => {}); toast("Video listo para publicar");
   }),
   copy: () => ocupado("copy", async () => { clearTimeout(window.__cpT); const r = await api("copy", { proyecto_id: S.p.id, anterior: $("#pubCopy")?.value || undefined }); if (S.copyEd) delete S.copyEd[S.p.id]; await guardarPub({ copy: r.copy }); await cargarTodo(); }),
-  buscarCancion: () => { const q = $("#canQ")?.value.trim() || undefined; return ocupado("buscarCancion", async () => { S.canciones = (await api("canciones", { q })).canciones; }); },
-  quitarCancion: () => { pararMix(); return guardarPub({ cancion: null }); },
+  quitarCancion: () => { pararMix(); pararCan(); return guardarPub({ cancion: null, musica: "ig" }); },
   conectarIG: () => { const clave = $("#igClave")?.value.trim(); if (!clave) { toast("Pega la clave de Instagram"); return; } return ocupado("conectarIG", async () => { S.ig = await api("conectarIG", { clave }); const e = $("#igClave"); if (e) e.value = ""; toast("Conectado a @" + S.ig.username); }); },
   publicar: () => {
     const sigue = ["subiendo", "publicando"].includes(pub().estado);
+    if (!sigue && pub().firma !== firmaVideo()) { render(); toast("Cambiaste el video o la música. Prepáralo otra vez antes de publicar."); return; }
     if (!sigue && !confirm("¿Publicar este video ahora en @" + S.ig.username + "? Lo va a ver todo el mundo.")) return;
     return ocupado("publicar", async () => {
       clearTimeout(window.__cpT); const id = S.p.id;
@@ -812,8 +831,9 @@ document.addEventListener("click", async (e) => {
     else if (d.act) await ACT[d.act]();
     else if (d.abrir) { await cargarProyecto(d.abrir); S.vista = S.p.estado === "listo" ? "video" : S.p.estado; render(); }
     else if (d.qf) { URL.revokeObjectURL(S.fotos[d.qf].url); S.fotos.splice(Number(d.qf), 1); render(); }
-    else if (d.canplay) { const a = window.__son; if (a) { a.pause(); window.__son = null; } if (!a || a.dataset.p !== d.canplay) { const n = new Audio(d.canplay); n.dataset.p = d.canplay; n.onended = () => { window.__son = null; }; window.__son = n; await n.play(); } }
-    else if (d.canusa !== undefined) { if (window.__son) { window.__son.pause(); window.__son = null; } const x = S.canciones[Number(d.canusa)]; const c = pub().cancion; await guardarPub({ cancion: { ...x, vol: c?.vol ?? 30, volVideo: c?.volVideo ?? 100 } }); toast("Canción elegida"); }
+    else if (d.canplay) tocarCan(d.canid, d.canplay);
+    else if (d.canmodo) { pararMix(); pararCan(); await guardarPub({ musica: d.canmodo, ...(d.canmodo === "ig" ? {} : { cancion: null }) }); if (d.canmodo === "ig" && !S.canciones && S.ig?.username) buscarCan(""); }
+    else if (d.canusa !== undefined) { pararCan(); const x = S.canciones[Number(d.canusa)]; const c = pub().cancion; await guardarPub({ musica: "ig", cancion: { ...x, vol: c?.vol ?? 30, volVideo: c?.volVideo ?? 100 } }); toast("Canción elegida"); }
     else if (d.sonplay) { const a = window.__son; if (a) { a.pause(); window.__son = null; } if (!a || a.dataset.p !== d.sonplay) { const n = new Audio(await nivelar(d.sonplay)); n.dataset.p = d.sonplay; n.volume = volSon(d.k); n.onended = () => { window.__son = null; }; window.__son = n; await n.play(); } }
     else if (d.sonre !== undefined) { const ef = S.p.sonidos.efectos[Number(d.sonre)], path = ef.path; const campo = $("#sonT-" + path.slice(-16, -4)); const texto = campo?.value.trim() || undefined; await ocupado("son" + path, async () => { await api("sonidoEscena", { proyecto_id: S.p.id, i: Number(d.sonre), path, texto }); await cargarProyecto(S.p.id); await cargarTodo(); toast("Sonido nuevo listo, dale ▶ para oírlo"); }); }
     else if (d.sonamb) { const k = d.sonamb; const texto = $("#sonA-" + k)?.value.trim() || undefined; if (!texto && !S.p.sonidos?.[AMB[k]]) throw new Error("Escribe qué quieres que se oiga de fondo"); await ocupado("son" + k, async () => { await api("ambiente", { proyecto_id: S.p.id, cual: k === "amb2" ? 2 : 1, texto }); await cargarProyecto(S.p.id); await cargarTodo(); toast("Ambiente listo, dale ▶ para oírlo"); }); }
