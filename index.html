@@ -358,6 +358,18 @@ function vEscenario() {
 const firmaL = (l) => [l.personaje_id, l.texto || "", l.accion || ""].join("|");
 const claveDesc = (i) => S.p.id + "_" + i;
 function planViejo() { const t = (Array.isArray(S.p.tomas) ? S.p.tomas : []).filter((x) => x.k === "plano"); return t.length > 0 && (t.length !== S.lineas.length || t.some((x) => x.firma !== firmaL(S.lineas[x.orden] || {}))); }
+// Apartado opcional de cada toma: repetir una imagen, subir una, o partir de ella y cambiar algo.
+const nomToma = (t) => t.k === "base" ? "Entorno " + (t.ent ?? 1) + (t.nombre ? " · " + t.nombre : "") : "Toma " + (t.orden + 1);
+const quienToma = (t) => t.origen?.quien || t.quien || [];
+function otraImagenHTML(t, i, tomas, cerrado) {
+  const o = (S.otra = S.otra || {})[claveDesc(i)] || {}; const fuentes = tomas.map((z, k) => ({ z, k })).filter(({ z, k }) => k !== i && z.path); const nota = String(o.nota || "").trim(); const listo = o.de === "sube" ? !!o.file : !!o.de;
+  return `<details data-otra="${i}" ${o.abierto ? "open" : ""} style="background:var(--side);border-radius:10px;padding:10px 14px"><summary style="cursor:pointer;font-size:14px"><b>Usar otra imagen (opcional)</b></summary><div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+    <label>¿Cuál imagen?<select data-otrade="${i}"><option value="">Elige…</option>${fuentes.map(({ z, k }) => `<option value="${k}" ${o.de === String(k) ? "selected" : ""}>La misma que ${esc(nomToma(z))}${quienToma(z).length ? " (" + esc(quienToma(z).join(" y ")) + ")" : ""}</option>`).join("")}<option value="sube" ${o.de === "sube" ? "selected" : ""}>Subir una imagen mía</option></select></label>
+    ${o.de === "sube" ? `<label>Tu imagen<input type="file" accept="image/png,image/jpeg,image/webp" data-otrafile="${i}"></label>` : ""}
+    ${o.de === "sube" && o.file ? `<img class="media" src="${o.ver}" alt="Tu imagen" style="max-width:260px">` : o.de && o.de !== "sube" && S.urls[tomas[o.de]?.path] ? `<img class="media" src="${S.urls[tomas[o.de].path]}" alt="Imagen elegida" style="max-width:260px">` : ""}
+    <label>¿Qué le cambio? (vacío = se usa tal cual)<textarea rows="2" data-otranota="${i}" placeholder="Ej. igual, pero Alex deja la hoja sobre la mesa">${esc(o.nota || "")}</textarea></label>
+    <div class="row"><button class="sec" data-otrago="${i}" ${!listo || S.busy.toma || cerrado ? "disabled" : ""}>${S.busy.toma === true && S.tomaEn === "o" + i ? '<span class="spin"></span> Preparando…' : nota ? "Hacerla con este cambio · ≈ $0.06" : "Usarla tal cual · $0"}</button></div></div></details>`;
+}
 function vMaestra() {
   const tomas = Array.isArray(S.p.tomas) ? S.p.tomas : [];
   const plan = tomas[0]?.k === "base";
@@ -380,6 +392,8 @@ function vMaestra() {
     <label>Descripción de la toma (corrígela antes de generar)<textarea id="desc-${i}" data-desc="${i}" data-fresh="1" rows="5">${esc(S.desc[claveDesc(i)] ?? t.desc)}</textarea></label>
     ${t.path && S.urls[t.path] ? `<img class="media" src="${S.urls[t.path]}" alt="Toma ${i}" style="max-width:520px"><button data-ver="${S.urls[t.path]}" style="min-height:34px">🔍 Ver en grande</button>` : ""}
     <div class="row"><button class="${t.path ? "sec" : "pri"}" data-toma="${i}" ${S.busy.toma || bloqueada || viejo ? "disabled" : ""}>${S.busy.toma === true && S.tomaEn === i ? '<span class="spin"></span> Generando…' : t.path ? "↻ Rehacer con esta descripción · ≈ $0.06" : "Aprobar descripción y generar · ≈ $0.06"}</button>${bloqueada ? '<span class="note">Primero genera la imagen base de su entorno.</span>' : ""}</div>
+    ${t.origen ? `<p class="note">Imagen tomada de: ${esc(t.origen.de)}${t.origen.cambio ? " · cambio: " + esc(t.origen.cambio) : " · tal cual"}</p>` : ""}
+    ${otraImagenHTML(t, i, tomas, viejo)}
   </section>`; }).join("")}`;
 }
 function vVoces() {
@@ -422,7 +436,9 @@ function vVideo() {
 function autoFin(l, i) { const habla = String(l.texto || "").trim(); const a = Math.min(1.5, Number(l.pausa_seg || 0)); const D = Number(l.esc_dur || durEsc(l, i)); return habla && i !== S.lineas.length - 1 ? Math.min(D, a + Number(l.voz_dur || 0) + 0.4) : D; }
 function trimHTML(l, i) { const D = Number(l.esc_dur || durEsc(l, i)); const ini = Number(l.cut_ini ?? 0); const fin = Math.min(D, Number(l.cut_fin ?? autoFin(l, i))); return `<div class="trim" data-dur="${D}"><div class="trimbar"><div class="trimsel" style="left:${ini / D * 100}%;right:${100 - fin / D * 100}%"></div></div><input type="range" class="tr-a" min="0" max="${D}" step="0.05" value="${ini}" data-tra="${l.id}"><input type="range" class="tr-b" min="0" max="${D}" step="0.05" value="${fin}" data-trb="${l.id}"></div><div class="row" style="align-items:center"><span class="note" id="tl-${l.id}">✂ Inicio ${ini.toFixed(2)} s · Fin ${fin.toFixed(2)} s · queda ${(fin - ini).toFixed(2)} s</span><button class="sec" data-vcut="${l.id}" style="height:30px">▶ Ver recortada</button></div>`; }
 function stripHTML(hechas) { const lin = hechas.map((l) => { const i = S.lineas.indexOf(l); const D = Number(l.esc_dur || durEsc(l, i)); const x = Number(l.cut_ini ?? 0), y = Math.min(D, Number(l.cut_fin ?? autoFin(l, i))); return { n: i + 1, d: Math.max(0.1, y - x) }; }); const tot = lin.reduce((n, z) => n + z.d, 0); return `<p class="note">Video final con tus cortes: ${tot.toFixed(1)} s</p><div class="row" style="align-items:center"><button class="sec" data-act="sonidos" ${S.busy.sonidos ? "disabled" : ""}>${S.busy.sonidos ? '<span class="spin"></span> Generando sonidos…' : (S.p.sonidos?.efectos?.some((x) => x.linea_id) ? "Rehacer sonidos" : "Generar sonidos (ambiente, microondas, taza, pasos…)") + " · ≈ $0.06 a $0.10"}</button></div>${sonHTML()}`; }
+document.addEventListener("toggle", (e) => { const i = e.target.dataset?.otra; if (i !== undefined && S.p) { const o = (S.otra = S.otra || {}); const c = claveDesc(i); o[c] = { ...(o[c] || {}), abierto: e.target.open }; } }, true);
 document.addEventListener("input", (e) => {
+  if (e.target.dataset.otranota !== undefined) { const i = e.target.dataset.otranota, c = claveDesc(i); S.otra[c] = { ...(S.otra[c] || {}), nota: e.target.value }; const b = document.querySelector(`[data-otrago="${i}"]`); if (b && !S.busy.toma) b.textContent = e.target.value.trim() ? "Hacerla con este cambio · ≈ $0.06" : "Usarla tal cual · $0"; return; }
   if (e.target.dataset.desc !== undefined) (S.desc = S.desc || {})[claveDesc(e.target.dataset.desc)] = e.target.value;
   if (e.target.dataset?.sonvol !== undefined) {
     const k = e.target.dataset.sonvol, v = Number(e.target.value) / 100; const pct = document.querySelector(`[data-sonpct="${k}"]`); if (pct) pct.textContent = e.target.value + "%";
@@ -718,6 +734,13 @@ document.addEventListener("click", async (e) => {
     else if (d.elimper) await ocupado("elim" + d.elimper, () => eliminarPersonaje(d.elimper));
     else if (d.vcut) verCorte(d.vcut);
     else if (d.escena) await ocupado("esc" + d.escena, async () => { const r = await api("escena", { proyecto_id: S.p.id, linea_id: d.escena, toma: $("#tsel-" + d.escena)?.value || undefined, ajuste: $("#aj-" + d.escena)?.value.trim() || undefined }); S.escPend = { ...(S.escPend || {}), [d.escena]: r.generacion_id }; toast("Escena en proceso: " + r.duracion_seg + " s, toma " + r.toma + ", $" + r.costo_estimado_usd); clearTimeout(vigilarEsc.t); vigilarEsc.t = setTimeout(vigilarEsc, 10000); });
+    else if (d.otrago !== undefined) {
+      const i = Number(d.otrago), c = claveDesc(i), o = S.otra?.[c] || {}, t = S.p.tomas[i], nota = String(o.nota || "").trim();
+      const habla = t.k === "plano" && String(S.lineas[t.orden]?.texto || "").trim() ? per(S.lineas[t.orden].personaje_id)?.nombre : "";
+      if (o.de !== "sube" && habla && !nota && !quienToma(S.p.tomas[o.de]).includes(habla) && !confirm("En esa imagen no sale " + habla + ", que es quien habla en esta línea. ¿Usarla de todos modos?")) return;
+      S.tomaEn = "o" + i;
+      await ocupado("toma", async () => { const path = o.de === "sube" ? await subir(o.file, "tomas") : undefined; await api("tomaDesde", { proyecto_id: S.p.id, i, de: path ? undefined : Number(o.de), path, cambio: nota || undefined }); delete S.otra[c]; await cargarProyecto(S.p.id); await cargarTodo(); toast("Imagen lista en esta toma"); });
+    }
     else if (d.toma) { const i = Number(d.toma); const desc = $("#desc-" + i)?.value.trim(); S.tomaEn = i; await ocupado("toma", async () => { await api("toma", { proyecto_id: S.p.id, i, desc }); delete S.desc[claveDesc(i)]; await cargarProyecto(S.p.id); await cargarTodo(); }); }
     else if (d.hoja) { const aj = ""; await ocupado("hoja" + d.hoja, async () => { await api("hoja", { personaje_id: d.hoja, ajuste: aj.trim() || undefined }); await cargarTodo(); }); }
     else if (d.idea) { const i = S.ideas[d.idea]; $("#gIdea").value = `${i.tema}: ${i.sinopsis}`; $("#gDur").value = Math.min(30, i.duracion_seg || 18); $("#gDurL").textContent = $("#gDur").value + " s"; }
@@ -739,6 +762,8 @@ document.addEventListener("change", async (e) => {
   if (e.target.matches("[data-lt],[data-lp],[data-le],[data-la],[data-lpau]")) { clearTimeout(window.__autoG); window.__autoG = setTimeout(async () => { try { await guardarLineas(); toast("Guion guardado"); } catch (err) { toast("No se guardó: " + err.message); } }, 400); }
   if (e.target.id === "nFoto") { agregarFotos(e.target.files); render(); return; }
   if (e.target.id === "eRef") { S.ref = e.target.files[0] || null; render(); return; }
+  if (e.target.dataset.otrade !== undefined) { const c = claveDesc(e.target.dataset.otrade); S.otra[c] = { ...(S.otra[c] || {}), de: e.target.value }; render(); return; }
+  if (e.target.dataset.otrafile !== undefined) { const f = e.target.files[0]; if (!f) return; const c = claveDesc(e.target.dataset.otrafile); S.otra[c] = { ...(S.otra[c] || {}), file: f, ver: URL.createObjectURL(f) }; render(); return; }
   if (e.target.id === "musFile" && e.target.files[0]) { try { const pm = S.user.id + "/musica/fija.mp3"; const { error } = await sb.storage.from("medios").upload(pm, e.target.files[0], { contentType: "audio/mpeg" }); if (error) throw new Error(error.message); S.musica = pm; await urls([pm]); render(); toast("Canción guardada para todos los videos"); } catch (err) { toast("No se guardó la canción: " + err.message); } return; }
   const so = e.target.dataset.son;
   if (so !== undefined) { const x = S.p.sonidos; const on = e.target.checked; try { await guardarSon(conSon(so, { off: !on })); } catch (err) { toast("No se guardó: " + err.message); } return; }
