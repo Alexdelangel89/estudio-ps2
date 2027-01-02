@@ -467,7 +467,11 @@ async function convertirIG(blob) {
   const output = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: "in-memory" }), target });
   const conv = await MB.Conversion.init({ input, output, video: { codec: "avc", frameRate: 30, bitrate: 6e6, forceTranscode: true }, audio: { codec: "aac", bitrate: 128e3, sampleRate: 48000, numberOfChannels: 2, forceTranscode: true } });
   if (!conv.isValid) throw new Error("Este navegador no pudo convertir el video. Usa Chrome en tu computadora");
-  await conv.execute(); return { blob: new Blob([target.buffer], { type: "video/mp4" }), dur: await input.computeDuration() };
+  await conv.execute();
+  // Instagram no acepta listas de edición: se anulan las cajas "edts" sin mover nada más.
+  const u = new Uint8Array(target.buffer), d = new DataView(target.buffer); const caja = (o) => String.fromCharCode(u[o + 4], u[o + 5], u[o + 6], u[o + 7]);
+  const limpia = (ini, fin) => { for (let o = ini; o + 8 <= fin;) { const n = d.getUint32(o); if (n < 8) break; const t = caja(o); if (t === "moov" || t === "trak") limpia(o + 8, o + n); else if (t === "edts") u.set([102, 114, 101, 101], o + 4); o += n; } }; limpia(0, u.length);
+  return { blob: new Blob([target.buffer], { type: "video/mp4" }), dur: await input.computeDuration() };
 }
 document.addEventListener("input", (e) => {
   if (e.target.id === "pubCopy") { (S.copyEd = S.copyEd || {})[S.p.id] = e.target.value; const t = $("#pubTxt"); if (t) t.textContent = e.target.value; clearTimeout(window.__cpT); const id = S.p.id, v = e.target.value; window.__cpT = setTimeout(() => { if (S.p?.id === id) guardarPub({ copy: v }, true).catch((er) => toast("No se guardó: " + er.message)); }, 700); }
