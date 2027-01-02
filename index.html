@@ -156,7 +156,7 @@ function prepararVista() { const v = document.getElementById("vid"); if (!v || v
 function envolver(ctx, t, max) { const out = []; let cur = ""; for (const w of t.split(" ")) { const p = cur ? cur + " " + w : w; if (ctx.measureText(p).width > max && cur) { out.push(cur); cur = w; } else cur = p; } if (cur) out.push(cur); return out; }
 const EMOS = ["serious","calm","sarcastic","bored","annoyed","angry","surprised","hesitant","thoughtful","excited","laughing","whispering","sighs","sad"];
 const LUCES = ["Fluorescente de techo","Atardecer cálido","Noche con luz azul","Neón","Luz de día"];
-const PASOS = [["personajes","Personajes"],["guion","Guion"],["escenario","Escenario"],["maestra","Imagen maestra"],["voces","Voces"],["video","Video final"]];
+const PASOS = [["personajes","Personajes"],["guion","Guion"],["escenario","Escenario"],["maestra","Imagen maestra"],["voces","Voces"],["video","Video final"],["publicar","Publicar"]];
 
 const S = { user:null, vista:"inicio", proyectos:[], personajes:[], p:null, reparto:[], lineas:[], urls:{}, busy:{}, ideas:[], versiones:[], gasto:0, fotos:[], ref:null };
 const $ = (s) => document.querySelector(s);
@@ -215,7 +215,7 @@ async function cargarProyecto(id) {
   const { data: rel } = await sb.from("proyecto_personajes").select("*").eq("proyecto_id", id).order("orden");
   const { data: li } = await sb.from("lineas").select("*").eq("proyecto_id", id).order("orden");
   S.p = p; S.reparto = rel ?? []; S.lineas = li ?? [];
-  await urls([p.escenario_path, p.maestra_path, p.audio_path, p.video_path, p.referencia_path, ...(Array.isArray(p.tomas) ? p.tomas.map((t) => t.path) : []), ...S.lineas.map((l) => l.esc_path), ...(p.sonidos ? [p.sonidos.ambiente, p.sonidos.ambiente2, ...(p.sonidos.efectos || []).map((e) => e.path)] : [])]);
+  await urls([p.escenario_path, p.maestra_path, p.audio_path, p.video_path, p.referencia_path, ...(Array.isArray(p.tomas) ? p.tomas.map((t) => t.path) : []), ...S.lineas.map((l) => l.esc_path), p.publicacion?.video, ...(p.sonidos ? [p.sonidos.ambiente, p.sonidos.ambiente2, ...(p.sonidos.efectos || []).map((e) => e.path)] : [])]);
   const { data: pend } = await sb.from("generaciones").select("id").eq("proyecto_id", id).eq("tipo", "video").is("linea_id", null).in("estado", ["en_cola", "procesando"]).limit(1);
   const { data: pe } = await sb.from("generaciones").select("id,linea_id").eq("proyecto_id", id).not("linea_id", "is", null).in("estado", ["en_cola", "procesando"]);
   S.escPend = Object.fromEntries((pe || []).map((x) => [x.linea_id, x.id]));
@@ -229,13 +229,14 @@ const enReparto = (id) => S.reparto.some((r) => r.personaje_id === id);
 const segs = () => S.lineas.reduce((n, l, i) => n + Math.max(4, Math.min(15, Math.ceil(Math.min(1.5, Number(l.pausa_seg || 0)) + (l.voz_dur ? Number(l.voz_dur) : String(l.texto || "").split(/\s+/).filter(Boolean).length / 2.5) + (String(l.texto || "").trim() ? 0.1 : 3) + (i === S.lineas.length - 1 ? 2 : 0)))), 0);
 
 // ---------- vistas ----------
+const hechoPaso = (k, i, idx) => k === "publicar" ? S.p.publicacion?.estado === "publicado" : S.p.estado === "listo" || i < idx;
 function nav() {
   const idx = S.p ? PASOS.findIndex(([k]) => k === S.p.estado) : -1;
   return `<nav aria-label="Pasos">
     <button class="logo step" data-go="inicio" style="padding:0 8px 16px">
       <svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><polygon points="15,2 27,9 27,21 15,28 3,21 3,9" fill="none" stroke="#5CE1E6" stroke-width="2"/><polygon points="15,2 27,9 15,16 3,9" fill="#5CE1E6" opacity=".25"/></svg>Estudio PS2</button>
     ${S.p ? `<div class="proj">Proyecto<b>${esc(S.p.titulo)}</b></div>
-    ${PASOS.map(([k, n], i) => `<button class="step ${S.vista === k ? "on" : ""} ${S.p.estado === "listo" || i < idx ? "done" : ""}" data-go="${k}"><span class="n">${S.p.estado === "listo" || i < idx ? "✓" : i + 1}</span>${n}</button>`).join("")}` : ""}
+    ${PASOS.map(([k, n], i) => `<button class="step ${S.vista === k ? "on" : ""} ${hechoPaso(k, i, idx) ? "done" : ""}" data-go="${k}"><span class="n">${hechoPaso(k, i, idx) ? "✓" : i + 1}</span>${n}</button>`).join("")}` : ""}
     <div class="foot">Gastado en fal.ai y Claude (estimado): <b style="color:var(--ink)">$${S.gasto.toFixed(2)} USD</b><br><button data-act="salir" style="height:32px;margin-top:8px;font-size:12.5px">Cerrar sesión</button></div>
   </nav>`;
 }
@@ -259,7 +260,7 @@ function vInicio() {
   </section>`;
 }
 function encabezado(n, titulo, sub, siguiente, label, deshab = false) {
-  return `<div class="top"><div><div class="eyebrow">PASO ${n} DE 6</div><h1>${titulo}</h1><p class="sub">${sub}</p></div>
+  return `<div class="top"><div><div class="eyebrow">PASO ${n} DE 7</div><h1>${titulo}</h1><p class="sub">${sub}</p></div>
   ${siguiente ? `<button class="pri" data-sig="${siguiente}" ${deshab ? "disabled" : ""}>${label} →</button>` : ""}</div>`;
 }
 // Las fotos elegidas viven en memoria: redibujar la pantalla vacía el input de archivos.
@@ -414,7 +415,7 @@ function vVideo() {
   const total = S.lineas.reduce((n, l, i) => n + durEsc(l, i), 0);
   const falta = S.lineas.reduce((n, l, i) => n + (l.esc_path ? 0 : costoEsc(l, i)), 0);
   const nombre = (id) => esc(per(id)?.nombre || "");
-  return `${encabezado(6, "Escenas del video", "Cada línea del guion es una escena. Genera solo las que necesites y rehaz solo las que no te gusten. Abajo de la vista previa están todas.", null)}
+  return `${encabezado(6, "Escenas del video", "Cada línea del guion es una escena. Genera solo las que necesites y rehaz solo las que no te gusten. Abajo de la vista previa están todas.", "publicar", "Siguiente: publicar", !S.lineas.length || hechas.length < S.lineas.length)}
   ${faltaVoz ? '<section class="card"><p class="note">⚠️ Faltan voces de algunas líneas. Ve al paso Voces y dale Generar antes de crear escenas.</p></section>' : ""}
   <section class="card"><h2>Vista previa: todas las escenas unidas</h2>
     <p class="note">${hechas.length} de ${S.lineas.length} escenas hechas · video completo ≈ ${total} s · lo que falta cuesta ≈ $${falta.toFixed(2)}</p>
@@ -433,6 +434,45 @@ function vVideo() {
     <div class="row"><button class="${l.esc_path ? "sec" : "pri"}" data-escena="${l.id}" ${pend || faltaVoz ? "disabled" : ""}>${l.esc_path ? "↻ Rehacer esta escena" : "Generar esta escena"} · $${costoEsc(l, i).toFixed(2)}</button></div>
   </section>`; }).join("")}`;
 }
+// ---------- Paso 7: publicar en Instagram ----------
+const pub = () => S.p.publicacion || {};
+function firmaVideo() { const t = JSON.stringify([S.p.formato, S.p.sonidos || null, S.lineas.map((l) => [l.esc_path, l.cut_ini, l.cut_fin])]); let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(36); }
+async function guardarPub(c, quieto) { const id = S.p.id, n = { ...pub(), ...c }; S.p.publicacion = n; if (!quieto) render(); const { error } = await sb.from("proyectos").update({ publicacion: n }).eq("id", id); if (error) throw new Error(error.message); }
+function vPublicar() {
+  const x = pub(), hechas = escHechas().length, faltan = S.lineas.length - hechas; const url = x.video && S.urls[x.video]; const cambio = url && x.firma !== firmaVideo(); const copy = S.copyEd?.[S.p.id] ?? x.copy ?? ""; const ig = S.ig || {}; const dur = Number(x.dur || 0); const ya = x.estado === "publicado", subiendo = x.estado === "subiendo" || x.estado === "publicando";
+  const falta = faltan ? "Faltan escenas en el paso 6" : !url ? "Primero prepara el video" : cambio ? "El video cambió: prepáralo otra vez" : !copy.trim() ? "Falta el copy" : !ig.username ? "Falta conectar Instagram" : "";
+  return `${encabezado(7, "Publicar en Instagram", "Prepara el video, genera el copy, revísalo y publícalo.", null)}
+  <section class="card"><h2>1. Video y música</h2>
+    ${musHTML()}
+    <div class="row"><button class="${url && !cambio ? "sec" : "pri"}" data-act="prepararVid" ${S.busy.prepararVid || faltan ? "disabled" : ""}>${S.busy.prepararVid ? `<span class="spin"></span> <span id="pvTxt">${esc(S.pvTxt || "Armando el video…")}</span>` : url ? "↻ Preparar otra vez · $0" : "Preparar el video · $0"}</button><span class="note">${S.busy.prepararVid ? "No cierres ni cambies de pestaña hasta que termine." : "Une tus escenas con sonidos, subtítulos y música. Tarda lo que dura el video."}</span></div>
+    ${faltan ? `<p class="note">Faltan ${faltan} escenas por generar en el paso 6.</p>` : ""}${cambio && !S.busy.prepararVid ? '<p class="warn" style="padding:8px 10px">Cambiaste algo del video o del volumen. Prepáralo otra vez para que se publique con ese cambio.</p>' : ""}
+  </section>
+  <section class="card"><h2>2. Copy</h2>
+    <div class="row"><button class="${copy ? "sec" : "pri"}" data-act="copy" ${S.busy.copy || !S.lineas.length ? "disabled" : ""}>${S.busy.copy ? '<span class="spin"></span> Escribiendo…' : copy ? "↻ Otro copy · < $0.01" : "Generar copy · < $0.01"}</button></div>
+    <label>Texto de la publicación (lo puedes corregir)<textarea id="pubCopy" data-fresh="1" rows="6" maxlength="2200">${esc(copy)}</textarea></label>
+  </section>
+  <section class="card"><h2>3. Vista previa</h2>
+    ${url ? `<div style="max-width:420px;background:#000;border:1px solid var(--line);border-radius:14px;overflow:hidden"><div style="padding:10px 14px;font-size:14px"><b>${esc(ig.username || "clubinsolentes")}</b><div class="note">Contenido de IA</div></div><video id="pubVid" src="${url}" controls playsinline preload="auto" style="width:100%;display:block"></video><p id="pubTxt" style="padding:12px 14px;margin:0;font-size:14px;white-space:pre-wrap">${esc(copy || "Aquí sale tu copy")}</p></div>
+    <label>Portada: mueve la barra hasta el cuadro que quieras<input type="range" id="pubPort" data-fresh="1" min="0" max="${Math.max(0, Math.round(dur * 1000) - 300)}" step="100" value="${Number(x.portada || 0)}" style="max-width:420px;padding:0"></label><span class="note" id="pubPortL">Portada: segundo ${(Number(x.portada || 0) / 1000).toFixed(1)}</span>` : '<p class="note">Aquí lo ves como va a salir en cuanto prepares el video.</p>'}
+  </section>
+  <section class="card"><h2>4. Publicar</h2>
+    ${ig.username ? `<p class="note">Conectado a @${esc(ig.username)}${ig.vence ? " · la conexión se renueva sola al publicar" : ""}</p>` : `<label>Clave de acceso de Instagram (solo una vez; se guarda en privado)<input id="igClave" type="password" autocomplete="off"></label><div class="row"><button class="sec" data-act="conectarIG" ${S.busy.conectarIG ? "disabled" : ""}>${S.busy.conectarIG ? '<span class="spin"></span> Conectando…' : "Conectar Instagram"}</button></div>`}
+    ${ya ? `<p class="note">✓ Publicado${x.enlace ? ` · <a href="${esc(x.enlace)}" target="_blank" rel="noopener" style="color:inherit">Ver en Instagram</a>` : ""}</p>` : `<div class="row"><button class="pri" data-act="publicar" ${falta && !subiendo || S.busy.publicar || S.busy.prepararVid ? "disabled" : ""}>${S.busy.publicar ? '<span class="spin"></span> Publicando…' : subiendo ? "Revisar cómo va la publicación" : "Publicar en @" + esc(ig.username || "clubinsolentes")}</button>${falta && !subiendo ? `<span class="note">${falta}</span>` : ""}</div>`}
+    ${x.error && !ya ? `<p class="warn" style="padding:8px 10px">${esc(x.error)}</p>` : ""}
+  </section>`;
+}
+async function convertirIG(blob) {
+  const MB = await import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/+esm");
+  const input = new MB.Input({ source: new MB.BlobSource(blob), formats: MB.ALL_FORMATS }); const target = new MB.BufferTarget();
+  const output = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: "in-memory" }), target });
+  const conv = await MB.Conversion.init({ input, output, video: { codec: "avc", frameRate: 30, bitrate: 6e6, forceTranscode: true }, audio: { codec: "aac", bitrate: 128e3, sampleRate: 48000, numberOfChannels: 2, forceTranscode: true } });
+  if (!conv.isValid) throw new Error("Este navegador no pudo convertir el video. Usa Chrome en tu computadora");
+  await conv.execute(); return { blob: new Blob([target.buffer], { type: "video/mp4" }), dur: await input.computeDuration() };
+}
+document.addEventListener("input", (e) => {
+  if (e.target.id === "pubCopy") { (S.copyEd = S.copyEd || {})[S.p.id] = e.target.value; const t = $("#pubTxt"); if (t) t.textContent = e.target.value; clearTimeout(window.__cpT); const id = S.p.id, v = e.target.value; window.__cpT = setTimeout(() => { if (S.p?.id === id) guardarPub({ copy: v }, true).catch((er) => toast("No se guardó: " + er.message)); }, 700); }
+  if (e.target.id === "pubPort") { const v = Number(e.target.value), vid = $("#pubVid"); if (vid) { vid.pause(); vid.currentTime = v / 1000; } $("#pubPortL").textContent = "Portada: segundo " + (v / 1000).toFixed(1); clearTimeout(window.__poT); const id = S.p.id; window.__poT = setTimeout(() => { if (S.p?.id === id) guardarPub({ portada: v }, true).catch((er) => toast("No se guardó: " + er.message)); }, 500); }
+});
 function autoFin(l, i) { const habla = String(l.texto || "").trim(); const a = Math.min(1.5, Number(l.pausa_seg || 0)); const D = Number(l.esc_dur || durEsc(l, i)); return habla && i !== S.lineas.length - 1 ? Math.min(D, a + Number(l.voz_dur || 0) + 0.4) : D; }
 function trimHTML(l, i) { const D = Number(l.esc_dur || durEsc(l, i)); const ini = Number(l.cut_ini ?? 0); const fin = Math.min(D, Number(l.cut_fin ?? autoFin(l, i))); return `<div class="trim" data-dur="${D}"><div class="trimbar"><div class="trimsel" style="left:${ini / D * 100}%;right:${100 - fin / D * 100}%"></div></div><input type="range" class="tr-a" min="0" max="${D}" step="0.05" value="${ini}" data-tra="${l.id}"><input type="range" class="tr-b" min="0" max="${D}" step="0.05" value="${fin}" data-trb="${l.id}"></div><div class="row" style="align-items:center"><span class="note" id="tl-${l.id}">✂ Inicio ${ini.toFixed(2)} s · Fin ${fin.toFixed(2)} s · queda ${(fin - ini).toFixed(2)} s</span><button class="sec" data-vcut="${l.id}" style="height:30px">▶ Ver recortada</button></div>`; }
 function stripHTML(hechas) { const lin = hechas.map((l) => { const i = S.lineas.indexOf(l); const D = Number(l.esc_dur || durEsc(l, i)); const x = Number(l.cut_ini ?? 0), y = Math.min(D, Number(l.cut_fin ?? autoFin(l, i))); return { n: i + 1, d: Math.max(0.1, y - x) }; }); const tot = lin.reduce((n, z) => n + z.d, 0); return `<p class="note">Video final con tus cortes: ${tot.toFixed(1)} s</p><div class="row" style="align-items:center"><button class="sec" data-act="sonidos" ${S.busy.sonidos ? "disabled" : ""}>${S.busy.sonidos ? '<span class="spin"></span> Generando sonidos…' : (S.p.sonidos?.efectos?.some((x) => x.linea_id) ? "Rehacer sonidos" : "Generar sonidos (ambiente, microondas, taza, pasos…)") + " · ≈ $0.06 a $0.10"}</button></div>${sonHTML()}`; }
@@ -511,7 +551,7 @@ async function reproducirEsc(grabar) {
     await new Promise((ok) => { vid.oncanplay = ok; vid.onerror = ok; vid.load(); });
     if (e.ini > 0) { vid.currentTime = e.ini; await new Promise((ok) => { vid.onseeked = ok; setTimeout(ok, 1500); }); }
     if (grabar && !rec) {
-      cv = document.createElement("canvas"); cv.width = vid.videoWidth || 752; cv.height = vid.videoHeight || 560; cx = cv.getContext("2d");
+      cv = document.createElement("canvas"); cv.width = vid.videoWidth || 752; cv.height = vid.videoHeight || 560; cx = cv.getContext("2d"); cx.drawImage(vid, 0, 0, cv.width, cv.height);
       const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
       const mime = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"].find((m) => MediaRecorder.isTypeSupported(m));
       rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 4000000 } : undefined);
@@ -530,6 +570,7 @@ async function reproducirEsc(grabar) {
   if (grabar && rec) {
     await new Promise((ok) => { rec.onstop = ok; rec.stop(); });
     const blob = new Blob(chunks, { type: rec.mimeType || "video/webm" });
+    if (grabar === "blob") { ac.close(); return st.stop ? null : blob; }
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = (S.p.titulo || "video") + (String(rec.mimeType).includes("mp4") ? ".mp4" : ".webm"); a.click();
     ac.close();
   }
@@ -559,7 +600,7 @@ function render() {
   const r = $("#root");
   if (!S.user) { r.innerHTML = vLogin(); return; }
   try { localStorage.setItem("ps2_pos", JSON.stringify({ p: S.p?.id || null, v: S.vista })); } catch (_) {}
-  const v = { inicio: vInicio, personajes: vPersonajes, guion: vGuion, escenario: vEscenario, maestra: vMaestra, voces: vVoces, video: vVideo }[S.vista];
+  const v = { inicio: vInicio, personajes: vPersonajes, guion: vGuion, escenario: vEscenario, maestra: vMaestra, voces: vVoces, video: vVideo, publicar: vPublicar }[S.vista];
   const keep = {}; document.querySelectorAll("input:not([type=file]),textarea,select").forEach((e) => e.id && (keep[e.id] = e.value));
   r.innerHTML = `<div class="app">${nav()}<main>${(S.p || S.vista === "inicio") ? v() : vInicio()}</main></div>`;
   Object.entries(keep).forEach(([id, val]) => { const e = document.getElementById(id); if (e && !e.dataset.fresh && (e.tagName !== "SELECT" || [...e.options].some((o) => o.value === val))) e.value = val; });
@@ -568,13 +609,34 @@ function render() {
 }
 
 // ---------- acciones ----------
-async function ir(v) { if (S.vista === "guion" && S.p && document.querySelector("[data-lt]")) { try { await guardarLineas(); } catch (e) { toast("No se guardó el guion: " + e.message); return; } } S.vista = v; if (S.p) await cargarProyecto(S.p.id); render(); scrollTo(0, 0); }
+async function cargarIG() { if (S.ig?.username) return; try { S.ig = await api("igEstado"); if (S.vista === "publicar") render(); } catch (_) {} }
+async function ir(v) { if (S.vista === "guion" && S.p && document.querySelector("[data-lt]")) { try { await guardarLineas(); } catch (e) { toast("No se guardó el guion: " + e.message); return; } } S.vista = v; if (S.p) await cargarProyecto(S.p.id); render(); if (v === "publicar") cargarIG(); scrollTo(0, 0); }
 async function setEstado(e) { await sb.from("proyectos").update({ estado: e, updated_at: new Date().toISOString() }).eq("id", S.p.id); }
 
 const ACT = {
   verTodo() { reproducirEsc(false); },
   async todasEsc() { await ocupado("todasEsc", async () => { let n = 0; for (const l of S.lineas) { if (l.esc_path || S.escPend?.[l.id] || (String(l.texto || "").trim() && !l.voz_path)) continue; const r = await api("escena", { proyecto_id: S.p.id, linea_id: l.id }); S.escPend = { ...(S.escPend || {}), [l.id]: r.generacion_id }; n++; } toast(n + " escenas en proceso al mismo tiempo"); clearTimeout(vigilarEsc.t); vigilarEsc.t = setTimeout(vigilarEsc, 10000); }); },
   pararTodo() { pararEsc(); },
+  prepararVid: () => ocupado("prepararVid", async () => {
+    const id = S.p.id, firma = firmaVideo(); const dice = (t) => { S.pvTxt = t; const e = $("#pvTxt"); if (e) e.textContent = t; };
+    dice("Armando el video…"); const crudo = await reproducirEsc("blob"); if (!crudo) throw new Error("Se detuvo antes de terminar");
+    dice("Dándole el formato de Instagram…"); const { blob, dur } = await convertirIG(crudo);
+    dice("Guardándolo…"); const video = `${S.user.id}/publicar/${id}-${firma}.mp4`; const { error } = await sb.storage.from("medios").upload(video, blob, { contentType: "video/mp4", upsert: true }); if (error) throw new Error(error.message);
+    if (S.p?.id !== id) return; const viejo = pub().video; delete S.urls[video]; await urls([video]); const portada = Math.min(Number(pub().portada || 0), Math.max(0, Math.round(dur * 1000) - 300));
+    await guardarPub({ video, firma, dur, portada, ...(pub().estado === "publicado" ? {} : { estado: null, error: null, contenedor: null }) }); if (viejo && viejo !== video && viejo.startsWith(S.user.id + "/publicar/")) sb.storage.from("medios").remove([viejo]).catch(() => {}); toast("Video listo para publicar");
+  }),
+  copy: () => ocupado("copy", async () => { clearTimeout(window.__cpT); const r = await api("copy", { proyecto_id: S.p.id, anterior: $("#pubCopy")?.value || undefined }); if (S.copyEd) delete S.copyEd[S.p.id]; await guardarPub({ copy: r.copy }); await cargarTodo(); }),
+  conectarIG: () => { const clave = $("#igClave")?.value.trim(); if (!clave) { toast("Pega la clave de Instagram"); return; } return ocupado("conectarIG", async () => { S.ig = await api("conectarIG", { clave }); const e = $("#igClave"); if (e) e.value = ""; toast("Conectado a @" + S.ig.username); }); },
+  publicar: () => {
+    const sigue = ["subiendo", "publicando"].includes(pub().estado);
+    if (!sigue && !confirm("¿Publicar este video ahora en @" + S.ig.username + "? Lo va a ver todo el mundo.")) return;
+    return ocupado("publicar", async () => {
+      clearTimeout(window.__cpT); const id = S.p.id;
+      if (!sigue) { const copy = $("#pubCopy").value.trim(), portada = Number($("#pubPort")?.value || 0); await guardarPub({ copy, portada }, true); S.p.publicacion = (await api("publicar", { proyecto_id: id })).publicacion; }
+      for (let k = 0; k < 60; k++) { const r = await api("publicarSigue", { proyecto_id: id }); if (S.p?.id === id) S.p.publicacion = r.publicacion; if (r.publicacion.estado === "publicado") { toast("Publicado en Instagram"); return; } if (r.publicacion.estado !== "subiendo") throw new Error(r.publicacion.error || "No se pudo publicar"); await new Promise((ok) => setTimeout(ok, 6000)); }
+      toast("Instagram sigue procesando el video. Dale a revisar en unos minutos.", 9000);
+    });
+  },
   async quemarEsc() { await ocupado("quemarEsc", () => reproducirEsc(true)); },
   async enviarCodigo() { S.email = $("#lEmail").value.trim(); const { error } = await sb.auth.signInWithOtp({ email: S.email, options: { emailRedirectTo: location.origin } }); if (error) return toast(error.message); S.codigoEnviado = true; render(); },
   async verificar() { const { data, error } = await sb.auth.verifyOtp({ email: S.email, token: $("#lCode").value.trim(), type: "email" }); if (error) return toast(error.message); S.user = data.user; await cargarTodo(); render(); },
@@ -746,6 +808,7 @@ document.addEventListener("click", async (e) => {
     else if (d.idea) { const i = S.ideas[d.idea]; $("#gIdea").value = `${i.tema}: ${i.sinopsis}`; $("#gDur").value = Math.min(30, i.duracion_seg || 18); $("#gDurL").textContent = $("#gDur").value + " s"; }
     else if (d.ld) { leerLineas(); S.lineas.splice(Number(d.ld), 1); render(); try { await guardarLineas(); toast("Guion guardado"); } catch (err) { toast("No se guardó: " + err.message); } }
     else if (d.esc) { await api("elegirEscenario", { proyecto_id: S.p.id, path: d.esc }); await cargarProyecto(S.p.id); render(); }
+    else if (d.sig === "publicar") await ir("publicar");
     else if (d.sig) {
       if (S.vista === "guion") await guardarLineas();
       if (S.vista === "maestra") await api("aprobarMaestra", { proyecto_id: S.p.id });
@@ -772,7 +835,7 @@ document.addEventListener("change", async (e) => {
 });
 
 const { data: { session } } = await sb.auth.getSession();
-if (session) { S.user = session.user; await cargarTodo(); try { const pos = JSON.parse(localStorage.getItem("ps2_pos") || "null"); if (pos?.p) { await cargarProyecto(pos.p); S.vista = pos.v || S.p.estado; } else if (pos?.v) S.vista = pos.v; } catch (_) {} }
+if (session) { S.user = session.user; await cargarTodo(); try { const pos = JSON.parse(localStorage.getItem("ps2_pos") || "null"); if (pos?.p) { await cargarProyecto(pos.p); S.vista = pos.v || S.p.estado; if (S.vista === "publicar") cargarIG(); } else if (pos?.v) S.vista = pos.v; } catch (_) {} }
 render();
 </script>
 </body>
