@@ -444,14 +444,26 @@ function listaCanHTML() {
   const l = S.canciones; if (S.canBusca) return '<p class="note"><span class="spin"></span> Buscando…</p>'; if (!l) return ""; if (!l.length) return '<p class="note">Instagram no presta ninguna con ese nombre. Prueba con otra palabra o con el artista.</p>';
   return l.map((x, i) => `<div class="row" style="gap:10px;padding:4px 0"><span style="flex:1 1 220px;font-size:14px"><b>${esc(x.titulo || "Audio original")}</b> · ${esc(x.artista || "")}${x.ms ? " · " + minSeg(x.ms) : ""}${x.original ? " · audio original" : ""}</span>${botonCan(x)}<button class="sec" data-canusa="${i}">Usar</button></div>`).join("");
 }
-const botonCan = (x) => x.prev ? `<button data-canplay="${esc(x.prev)}" data-canid="${esc(x.id)}" aria-label="Escuchar o pausar" style="min-width:44px">${CAN.id === x.id ? "⏸" : "▶"}</button>` : '<span class="note">sin muestra</span>';
-const CAN = { a: null, id: null };
-function pintaCan() { document.querySelectorAll("[data-canid]").forEach((b) => (b.textContent = b.dataset.canid === CAN.id ? "⏸" : "▶")); }
-function pararCan() { const a = CAN.a; CAN.a = null; CAN.id = null; if (a) { a.onended = null; a.pause(); a.removeAttribute("src"); a.load(); } pintaCan(); }
-function tocarCan(id, url) { const misma = CAN.id === id; pararCan(); if (misma) return; $("#pubVid")?.pause(); const a = new Audio(url); if (id === "propia") a.volume = volSon("mus"); CAN.a = a; CAN.id = id; a.onended = () => { if (CAN.a === a) pararCan(); }; pintaCan(); a.play().catch((e) => { if (CAN.a === a) { pararCan(); if (e.name !== "AbortError") toast("No se pudo oír esa muestra"); } }); }
+const CAN = { a: null, id: null, tit: "" };
+const suenaCan = (id) => !!CAN.a && CAN.id === String(id) && !CAN.a.paused;
+const botonCan = (x) => x.prev ? `<button data-canplay="${esc(x.prev)}" data-canid="${esc(x.id)}" data-cantit="${esc([x.titulo || "Audio original", x.artista].filter(Boolean).join(" · "))}" aria-label="Escuchar o pausar" style="min-width:44px">${suenaCan(x.id) ? "⏸" : "▶"}</button>` : '<span class="note">sin muestra</span>';
+function pintaCan() {
+  document.querySelectorAll("[data-canid]").forEach((b) => (b.textContent = suenaCan(b.dataset.canid) ? "⏸" : "▶"));
+  let p = $("#canBar"); if (!CAN.a) { p?.remove(); return; }
+  if (!p) { p = document.createElement("div"); p.id = "canBar"; p.setAttribute("role", "group"); p.setAttribute("aria-label", "Reproductor de la canción"); p.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;width:min(640px,calc(100vw - 32px));box-sizing:border-box;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 8px 30px rgba(0,0,0,.5)"; p.innerHTML = '<button data-canbar="pp" aria-label="Pausar o seguir" style="min-width:48px"></button><div style="flex:1;min-width:0"><div id="canTit" style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div><input type="range" id="canSeek" min="0" max="1000" value="0" aria-label="Adelantar o regresar" style="width:100%;padding:0;height:18px"></div><span class="note" id="canT" style="white-space:nowrap"></span><button data-canbar="x" aria-label="Cerrar reproductor">✕</button>'; document.body.appendChild(p); }
+  p.querySelector('[data-canbar="pp"]').textContent = CAN.a.paused ? "▶" : "⏸"; $("#canTit").textContent = CAN.tit; tiempoCan();
+}
+function tiempoCan() { const a = CAN.a, t = $("#canT"); if (!a || !t) return; const d = isFinite(a.duration) ? a.duration : 0; t.textContent = minSeg(a.currentTime * 1000) + (d ? " / " + minSeg(d * 1000) : ""); if (d && !CAN.mueve) $("#canSeek").value = Math.round(a.currentTime / d * 1000); }
+function pararCan() { const a = CAN.a; CAN.a = null; CAN.id = null; if (a) { a.onended = a.onpause = a.onplay = a.ontimeupdate = null; a.pause(); a.removeAttribute("src"); a.load(); } pintaCan(); }
+function seguirCan() { const a = CAN.a; if (!a) return; if (!a.paused) { a.pause(); return; } $("#pubVid")?.pause(); a.play().catch((e) => { if (CAN.a === a && e.name !== "AbortError") { pararCan(); toast("No se pudo oír esa muestra"); } }); }
+function tocarCan(id, url, tit) {
+  if (CAN.a && CAN.id === id) { seguirCan(); return; }
+  pararCan(); const a = new Audio(url); if (id === "propia") a.volume = volSon("mus"); CAN.a = a; CAN.id = id; CAN.tit = tit || "";
+  a.onplay = a.onpause = pintaCan; a.ontimeupdate = tiempoCan; a.onended = () => { a.currentTime = 0; pintaCan(); }; seguirCan(); pintaCan();
+}
 async function buscarCan(q) {
   const n = (buscarCan.n = (buscarCan.n || 0) + 1); const pinta = () => { const e = $("#canLista"); if (e) e.innerHTML = listaCanHTML(); };
-  pararCan(); S.canBusca = true; pinta();
+  S.canBusca = true; pinta();
   try { const r = await api("canciones", { q: q || undefined }); if (n !== buscarCan.n) return; S.canciones = r.canciones; } catch (e) { if (n !== buscarCan.n) return; S.canciones = null; toast(e.message, 8000); }
   S.canBusca = false; pinta();
 }
@@ -461,7 +473,7 @@ function cancionHTML(ig) {
   const op = (m, t) => `<button class="${modo === m ? "pri" : "sec"}" data-canmodo="${m}" aria-pressed="${modo === m}">${t}</button>`;
   const v = Math.round(volSon("mus") * 100);
   const cuerpo = modo === "nada" ? '<p class="note">El video sale solo con voces y sonidos.</p>'
-    : modo === "propia" ? `<div class="row" style="background:var(--side);border-radius:10px;padding:12px 14px"><span style="flex:1 1 220px;font-size:14px"><b>Still Love You (Slowed)</b> · desde el 1:17</span><span style="font-size:14px">🔊</span><input type="range" min="0" max="100" step="5" value="${v}" data-sonvol="mus" style="width:180px;padding:0" aria-label="Volumen de tu canción"><span class="note" data-sonpct="mus" style="width:42px">${v}%</span>${S.musica && S.urls[S.musica] ? botonCan({ id: "propia", prev: S.urls[S.musica] }) : ""}</div><p class="note">Va pegada al video. Instagram puede silenciarlo si no tienes los derechos.</p>`
+    : modo === "propia" ? `<div class="row" style="background:var(--side);border-radius:10px;padding:12px 14px"><span style="flex:1 1 220px;font-size:14px"><b>Still Love You (Slowed)</b> · desde el 1:17</span><span style="font-size:14px">🔊</span><input type="range" min="0" max="100" step="5" value="${v}" data-sonvol="mus" style="width:180px;padding:0" aria-label="Volumen de tu canción"><span class="note" data-sonpct="mus" style="width:42px">${v}%</span>${S.musica && S.urls[S.musica] ? botonCan({ id: "propia", prev: S.urls[S.musica], titulo: "Still Love You (Slowed)" }) : ""}</div><p class="note">Va pegada al video. Instagram puede silenciarlo si no tienes los derechos.</p>`
     : !ig.username ? '<p class="note">Se activa al conectar Instagram, abajo.</p>'
     : `${c ? `<div class="row" style="background:var(--side);border-radius:10px;padding:12px 14px"><span style="flex:1 1 220px;font-size:14px"><b>${esc(c.titulo || "Audio original")}</b> · ${esc(c.artista || "")}</span>${botonCan(c)}<button data-act="quitarCancion">Quitar</button></div>${barra("vol", "Volumen de la canción:", Number(c.vol ?? 30))}${barra("volVideo", "Volumen de tu video:", Number(c.volVideo ?? 100))}` : ""}
     <input id="canQ" type="search" autocomplete="off" placeholder="Escribe una canción o artista…" aria-label="Buscar canción en Instagram"><div id="canLista">${listaCanHTML()}</div>`;
@@ -506,6 +518,7 @@ async function convertirIG(blob) {
   return { blob: new Blob([target.buffer], { type: "video/mp4" }), dur: await input.computeDuration() };
 }
 document.addEventListener("input", (e) => {
+  if (e.target.id === "canSeek") { const a = CAN.a; if (a && isFinite(a.duration)) { a.currentTime = Number(e.target.value) / 1000 * a.duration; tiempoCan(); } return; }
   if (e.target.id === "canQ") { const q = e.target.value.trim(); clearTimeout(window.__cqT); window.__cqT = setTimeout(() => buscarCan(q), 350); return; }
   if (e.target.dataset.canvol) { const k = e.target.dataset.canvol, v = Number(e.target.value), id = S.p.id; $("#cv-" + k).textContent = v + "%"; const c = { ...pub().cancion, [k]: v }; S.p.publicacion = { ...pub(), cancion: c }; if (k === "vol" && MIX.a) MIX.a.volume = v / 100; if (k === "volVideo" && $("#pubVid")) $("#pubVid").volume = v / 100; clearTimeout(window.__cvT); window.__cvT = setTimeout(() => { if (S.p?.id === id) guardarPub({ cancion: pub().cancion }, true).then(() => toast("Volumen guardado")).catch((er) => toast("No se guardó: " + er.message)); }, 600); return; }
   if (e.target.id === "pubCopy") { (S.copyEd = S.copyEd || {})[S.p.id] = e.target.value; const t = $("#pubTxt"); if (t) t.textContent = e.target.value; clearTimeout(window.__cpT); const id = S.p.id, v = e.target.value; window.__cpT = setTimeout(() => { if (S.p?.id === id) guardarPub({ copy: v }, true).catch((er) => toast("No se guardó: " + er.message)); }, 700); }
@@ -831,7 +844,8 @@ document.addEventListener("click", async (e) => {
     else if (d.act) await ACT[d.act]();
     else if (d.abrir) { await cargarProyecto(d.abrir); S.vista = S.p.estado === "listo" ? "video" : S.p.estado; render(); }
     else if (d.qf) { URL.revokeObjectURL(S.fotos[d.qf].url); S.fotos.splice(Number(d.qf), 1); render(); }
-    else if (d.canplay) tocarCan(d.canid, d.canplay);
+    else if (d.canplay) tocarCan(d.canid, d.canplay, d.cantit);
+    else if (d.canbar) d.canbar === "x" ? pararCan() : seguirCan();
     else if (d.canmodo) { pararMix(); pararCan(); await guardarPub({ musica: d.canmodo, ...(d.canmodo === "ig" ? {} : { cancion: null }) }); if (d.canmodo === "ig" && !S.canciones && S.ig?.username) buscarCan(""); }
     else if (d.canusa !== undefined) { pararCan(); const x = S.canciones[Number(d.canusa)]; const c = pub().cancion; await guardarPub({ musica: "ig", cancion: { ...x, vol: c?.vol ?? 30, volVideo: c?.volVideo ?? 100 } }); toast("Canción elegida"); }
     else if (d.sonplay) { const a = window.__son; if (a) { a.pause(); window.__son = null; } if (!a || a.dataset.p !== d.sonplay) { const n = new Audio(await nivelar(d.sonplay)); n.dataset.p = d.sonplay; n.volume = volSon(d.k); n.onended = () => { window.__son = null; }; window.__son = n; await n.play(); } }
